@@ -182,12 +182,11 @@ jobs:
           # Deterministic timestamp for reproducible builds
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           # Flutter's build hooks (Tor) take the NDK from ANDROID_NDK_HOME, else
-          # the newest one installed, not the app's ndkVersion, and Tor's
-          # OpenSSL records its path. Name the app's NDK at the path F-Droid's
-          # buildserver has it (fdroidserver and fdroid-build.sh set the same).
+          # the newest one installed, not the app's ndkVersion. Name the app's
+          # NDK at the path F-Droid's buildserver has it (fdroidserver and
+          # fdroid-build.sh set the same).
           NDK_VERSION=$(sed -n 's/^[[:space:]]*ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
           test -n "$NDK_VERSION"
-          echo "BUILD_NDK_HOME=/opt/android-sdk/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
           # No key.properties: gradle debug-signs; the real key is applied in the signing pass.
           # Fixed build path for reproducibility
           docker run --rm \
@@ -215,12 +214,11 @@ jobs:
           cp -v build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/skylight-wallet-${VERSION}-x86_64.apk"
           cp -v build/app/outputs/bundle/release/app-release.aab "dist/skylight-wallet-${VERSION}.aab"
 
-      # F-Droid's rebuild matches the Tor library only if it names the same
-      # NDK and build path as this one; fail here rather than at F-Droid.
+      # F-Droid's rebuild matches the Tor library only if it names no path
+      # from this machine; fail here rather than at F-Droid.
       - name: Check the Tor library's build paths
         run: |
-          bash scripts/repro/check-tor-paths.sh /tmp/skylight "$BUILD_NDK_HOME" \
-            build/app/outputs/flutter-apk/app-*-release.apk
+          bash scripts/repro/check-tor-paths.sh build/app/outputs/flutter-apk/app-*-release.apk
 
       - name: Sign APKs and AAB
         env:

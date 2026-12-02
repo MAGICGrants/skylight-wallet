@@ -51,7 +51,7 @@ cp "/tmp/monero_c/monero_libwallet2_api_c/build/$ARCH/libwallet2_api_c.so" \
 rm -rf /tmp/monero_c
 cd /tmp/skylight
 # Keep fdroid's inherited SOURCE_DATE_EPOCH; /tmp/skylight has no .git so git log
-# here would blank it, making OpenSSL bake the wall-clock time (non-reproducible).
+# here would blank it, letting a build step record the wall-clock time (non-reproducible).
 : "${SOURCE_DATE_EPOCH:=$(git -C "$REPO" log -1 --format=%ct 2>/dev/null)}"
 [ -n "$SOURCE_DATE_EPOCH" ] || { echo "SOURCE_DATE_EPOCH empty; refusing non-reproducible build" >&2; exit 1; }
 export SOURCE_DATE_EPOCH
@@ -63,8 +63,8 @@ export CARGO_HOME=/tmp/skylight-cargo
 # cargokit requires an NDK package.xml (absent in unzipped NDKs)
 [ -f "$ANDROID_HOME/ndk/$NDK/package.xml" ] || touch "$ANDROID_HOME/ndk/$NDK/package.xml"
 # Flutter's build hooks (Tor) take the NDK from ANDROID_NDK_HOME, else the
-# newest one installed, and Tor's OpenSSL records its path; fdroidserver sets
-# it from the recipe's ndk:, and release.yml sets the same NDK and path.
+# newest one installed; fdroidserver sets it from the recipe's ndk:, and
+# release.yml sets the same NDK.
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK"
 "$FLUTTER/bin/flutter" pub get --offline --enforce-lockfile
 bash scripts/pin-rust-toolchain.sh

@@ -111,8 +111,11 @@ chmod +x AppDir/AppRun
 # Expected SHA256 hash - update this when updating appimagetool
 # Verify from: https://github.com/probonopd/go-appimage/releases
 # Run: sha256sum appimagetool-x86_64.AppImage
-EXPECTED_SHA256="7c974f525d5bcde2712dd080e0b079a6c3802113a337f0ab142522dcefbf452d"
-APPIMAGETOOL_FILENAME="appimagetool-951-x86_64.AppImage"
+# go-appimage's "continuous" release keeps only its newest build, so this
+# download returns 404 once a newer one is published: pin the build listed
+# there now, with its digest (the release API lists each asset's sha256).
+EXPECTED_SHA256="eca98d94d8e0ba2b1b6109610caa578a8d7fe2b010c102af85560dc29a0e492f"
+APPIMAGETOOL_FILENAME="appimagetool-954-x86_64.AppImage"
 
 # Download appimagetool from go-appimage if not present
 if [ ! -f "$APPIMAGETOOL_FILENAME" ]; then

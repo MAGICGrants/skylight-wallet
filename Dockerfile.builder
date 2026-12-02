@@ -1,3 +1,24 @@
+# The AppImage runtime: the program at the front of every AppImage, which mounts
+# (or extracts) the app's squashfs image appended to it. Built here from source
+# at a pinned commit of AppImage/type2-runtime with that project's own scripts,
+# rather than by running a prebuilt appimagetool. Its scripts download libfuse
+# and squashfuse and check them by sha256. Bump the commit to update it.
+FROM alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab AS appimage-runtime
+ARG TYPE2_RUNTIME_COMMIT=fedfad51acc2860b2916a1eef32ba4a500ff31ef
+# type2-runtime's scripts/docker/Dockerfile dependencies, plus git.
+RUN apk add --no-cache \
+    bash alpine-sdk util-linux strace file autoconf automake libtool xz \
+    eudev-dev gettext-dev linux-headers meson \
+    zstd-dev zstd-static zlib-dev zlib-static clang musl-dev mimalloc-dev git
+RUN git init -q /type2-runtime && \
+    cd /type2-runtime && \
+    git fetch -q --depth 1 https://github.com/AppImage/type2-runtime "${TYPE2_RUNTIME_COMMIT}" && \
+    git checkout -q FETCH_HEAD && \
+    printf 'https://github.com/AppImage/type2-runtime/commit/%s' "$(git rev-parse --short HEAD)" > src/runtime/version && \
+    bash scripts/common/install-dependencies.sh && \
+    bash scripts/build-runtime.sh && \
+    test -x out/runtime-x86_64
+
 FROM debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1
 
 ARG FLUTTER_VERSION
@@ -39,9 +60,15 @@ RUN apt-get update && \
     libsecret-1-dev \
     libsecret-1-0 \
     file \
-    fakeroot && \
+    fakeroot \
+    squashfs-tools && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /usr/share/doc/* /usr/share/man/*
+
+# The AppImage runtime from the first stage; appimage/build_appimage.sh appends
+# the app's squashfs image (mksquashfs, from squashfs-tools above) to it.
+COPY --from=appimage-runtime /type2-runtime/out/runtime-x86_64 /opt/appimage/runtime-x86_64
+ENV APPIMAGE_RUNTIME=/opt/appimage/runtime-x86_64
 
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=/opt/android-sdk

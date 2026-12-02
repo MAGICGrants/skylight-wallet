@@ -1,6 +1,5 @@
 # AppImage build artifacts
-appimagetool-*.AppImage
+AppDir.squashfs
 AppDir/
-squashfs-root/
 *.AppImage
 .last_build_id

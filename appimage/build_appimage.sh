@@ -3,18 +3,10 @@
 #
 # Usage: ./build_appimage.sh --version <version>
 #
-# This script builds a Linux AppImage with integrity verification.
-# 
-# To update the expected SHA256 hash:
-# 1. Visit: https://github.com/probonopd/go-appimage/releases
-# 2. Download appimagetool-x86_64.AppImage
-# 3. Run: sha256sum appimagetool-x86_64.AppImage
-# 4. Update EXPECTED_SHA256 variable below
-#
-# Or verify manually before first run:
-# wget https://github.com/probonopd/go-appimage/releases/download/continuous/appimagetool-x86_64.AppImage
-# sha256sum appimagetool-x86_64.AppImage
-# # Compare with hash from trusted source
+# This script builds a Linux AppImage: the AppImage runtime with a squashfs
+# image of the app appended. It runs in the builder image (Dockerfile.builder),
+# which builds the runtime from source at a pinned commit and provides
+# mksquashfs; APPIMAGE_RUNTIME names the runtime.
 
 set -e
 
@@ -108,59 +100,29 @@ EOF
 
 chmod +x AppDir/AppRun
 
-# Expected SHA256 hash - update this when updating appimagetool
-# Verify from: https://github.com/probonopd/go-appimage/releases
-# Run: sha256sum appimagetool-x86_64.AppImage
-EXPECTED_SHA256="7c974f525d5bcde2712dd080e0b079a6c3802113a337f0ab142522dcefbf452d"
-APPIMAGETOOL_FILENAME="appimagetool-951-x86_64.AppImage"
-
-# Download appimagetool from go-appimage if not present
-if [ ! -f "$APPIMAGETOOL_FILENAME" ]; then
-    echo "Downloading appimagetool (go-appimage)..."
-    wget -q --show-progress "https://github.com/probonopd/go-appimage/releases/download/continuous/$APPIMAGETOOL_FILENAME"
-    chmod +x $APPIMAGETOOL_FILENAME
-fi
-
-# Verify integrity
-echo "Verifying appimagetool integrity..."
-ACTUAL_SHA256=$(sha256sum $APPIMAGETOOL_FILENAME | awk '{print $1}')
-
-if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
-    echo "⚠ ERROR: SHA256 hash mismatch!"
-    echo "Expected: $EXPECTED_SHA256"
-    echo "Got:      $ACTUAL_SHA256"
-    echo ""
-    echo "Either the file is corrupted/tampered, or a new version was released."
-    echo "Verify the hash manually and update EXPECTED_SHA256 in the script if needed."
+RUNTIME="${APPIMAGE_RUNTIME:-/opt/appimage/runtime-x86_64}"
+if [ ! -x "$RUNTIME" ] || ! command -v mksquashfs > /dev/null; then
+    echo "Error: needs the AppImage runtime ($RUNTIME) and mksquashfs."
+    echo "Build inside the builder image (Dockerfile.builder), or set APPIMAGE_RUNTIME."
     exit 1
 fi
 
-echo "✓ Integrity verified"
+# The icon file managers show for the AppImage, as appimagetool made it.
+ln -sf usr/share/icons/hicolor/512x512/apps/skylight_wallet.png AppDir/.DirIcon
 
-# Extract appimagetool if not already extracted (avoids FUSE requirement)
-if [ ! -d "squashfs-root" ]; then
-    echo "Extracting appimagetool..."
-    ./$APPIMAGETOOL_FILENAME --appimage-extract > /dev/null
-fi
-
-# Build the AppImage
+# Build the AppImage: the runtime, then the app's squashfs image. Fixed times
+# and root ownership keep the image independent of the build machine.
 echo "Packaging AppImage..."
-export VERSION
-export ARCH=x86_64
-./squashfs-root/AppRun AppDir
-
-GENERATED_APPIMAGE=$(ls -1 ./*-"${VERSION}"-*.AppImage 2>/dev/null | grep -iv appimagetool | head -n1)
 DESIRED_NAME="skylight-wallet-${FILE_VERSION}-x86_64.AppImage"
-
-if [ -n "$GENERATED_APPIMAGE" ]; then
-    echo "Renaming to: $DESIRED_NAME"
-    mv "$GENERATED_APPIMAGE" "$DESIRED_NAME"
-    chmod +x "$DESIRED_NAME"
-fi
+rm -f AppDir.squashfs "$DESIRED_NAME"
+mksquashfs AppDir AppDir.squashfs -root-owned -noappend -no-xattrs -comp zstd \
+    -mkfs-time 0 -all-time 0 -no-progress -quiet
+cat "$RUNTIME" AppDir.squashfs > "$DESIRED_NAME"
+chmod +x "$DESIRED_NAME"
 
 # Clean up temporary files
 echo "Cleaning up..."
-rm -rf AppDir squashfs-root
+rm -rf AppDir AppDir.squashfs
 
 echo ""
 echo "✓ AppImage created successfully!"

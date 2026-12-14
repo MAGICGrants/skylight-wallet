@@ -441,7 +441,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       labels: SettingsPickerLabels(
         title: i18n.shared.settingsThemeLabel,
         subtitle: i18n.shared.settingsThemeSheetSubtitle,
-        done: i18n.shared.done,
+        save: i18n.shared.save,
+        cancel: i18n.shared.cancel,
       ),
       options: [
         ThemePickerOption(

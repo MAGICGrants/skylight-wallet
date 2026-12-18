@@ -107,6 +107,15 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                         result.success(null)
                     }
+                    // After a seed was pasted from the clipboard. Cleared
+                    // rather than overwritten: an empty copy would show
+                    // Android 13's "copied" confirmation.
+                    "clear" -> {
+                        pendingClipClear?.let { clipboardHandler.removeCallbacks(it) }
+                        pendingClipClear = null
+                        clearClipboard()
+                        result.success(null)
+                    }
                     // Android 13 shows its own clipboard confirmation, so the
                     // app must not add a second one. Older releases show
                     // nothing and still need the in-app toast.
@@ -179,16 +188,21 @@ class MainActivity : FlutterFragmentActivity() {
         if (clearAfterSeconds <= 0) return
         val clear = Runnable {
             pendingClipClear = null
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    clipboard.clearPrimaryClip()
-                } else {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                }
-            } catch (_: Exception) {}
+            clearClipboard()
         }
         pendingClipClear = clear
         clipboardHandler.postDelayed(clear, clearAfterSeconds * 1000L)
+    }
+
+    private fun clearClipboard() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                clipboard.clearPrimaryClip()
+            } else {
+                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+        } catch (_: Exception) {}
     }
 
     companion object {

@@ -73,6 +73,12 @@ import workmanager_apple
         binaryMessenger: messenger
       )
       channel.setMethodCallHandler { call, reply in
+        // After a seed was pasted from the clipboard.
+        if call.method == "clear" {
+          UIPasteboard.general.items = []
+          reply(nil)
+          return
+        }
         guard call.method == "copySensitive" else {
           reply(FlutterMethodNotImplemented)
           return

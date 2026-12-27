@@ -1,7 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:screen_brightness/screen_brightness.dart';
 
 import 'package:skylight_wallet/util/logging.dart';
 
@@ -10,6 +10,9 @@ import 'package:skylight_wallet/util/logging.dart';
 /// [qrEnlarged] is true, and otherwise left to the system: the screen itself
 /// never takes it over.
 mixin QrBrightness<T extends StatefulWidget> on State<T> {
+  /// Served by MainActivity.kt and AppDelegate.swift.
+  static const _channel = MethodChannel('org.magicgrants.wallet/screen_brightness');
+
   /// Whether the QR is grown to fill the screen.
   var qrEnlarged = false;
 
@@ -26,7 +29,7 @@ mixin QrBrightness<T extends StatefulWidget> on State<T> {
 
   void toggleQr() {
     setState(() => qrEnlarged = !qrEnlarged);
-    // No await before either call reaches the plugin, and both go down one
+    // No await before either call reaches the platform, and both go down one
     // method channel, so the platform sees them in tap order: a quick
     // enlarge-shrink cannot land the raise after the release.
     qrEnlarged ? _maximizeBrightness() : _releaseBrightness();
@@ -36,7 +39,7 @@ mixin QrBrightness<T extends StatefulWidget> on State<T> {
   /// daylight.
   Future<void> _maximizeBrightness() async {
     try {
-      await ScreenBrightness().setApplicationScreenBrightness(1.0);
+      await _setFullBrightness(true);
     } catch (error) {
       log(LogLevel.warn, 'Could not raise screen brightness for the QR code: $error');
     }
@@ -54,9 +57,15 @@ mixin QrBrightness<T extends StatefulWidget> on State<T> {
   /// the user had before and the one they can keep changing.
   Future<void> _releaseBrightness() async {
     try {
-      await ScreenBrightness().resetApplicationScreenBrightness();
+      await _setFullBrightness(false);
     } catch (error) {
       log(LogLevel.warn, 'Could not hand screen brightness back to the system: $error');
     }
+  }
+
+  /// Phones only: nothing answers the channel elsewhere.
+  static Future<void> _setFullBrightness(bool full) async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    await _channel.invokeMethod<void>('setFull', {'full': full});
   }
 }

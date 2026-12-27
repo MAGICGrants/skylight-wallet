@@ -9,6 +9,8 @@ import workmanager_apple
   private var storeReviewChannel: FlutterMethodChannel?
   private var hostPlatformChannel: FlutterMethodChannel?
   private var secureScreenChannel: FlutterMethodChannel?
+  private var screenBrightnessChannel: FlutterMethodChannel?
+  private let fullBrightness = FullBrightness()
   private var securityKeyChannel: SecurityKeyChannel?
   private var paymentLinks: PaymentLinks?
   private var sceneConnectObserver: NSObjectProtocol?
@@ -143,6 +145,25 @@ import workmanager_apple
       secureScreenChannel = channel
     }
 
+    let brightnessRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "ScreenBrightness")
+    if let messenger = brightnessRegistrar?.messenger() {
+      // App-neutral name, for lib/util/qr_brightness.dart; see FullBrightness.
+      let channel = FlutterMethodChannel(
+        name: "org.magicgrants.wallet/screen_brightness",
+        binaryMessenger: messenger
+      )
+      channel.setMethodCallHandler { [fullBrightness] call, reply in
+        guard call.method == "setFull" else {
+          reply(FlutterMethodNotImplemented)
+          return
+        }
+        let args = call.arguments as? [String: Any]
+        fullBrightness.set(args?["full"] as? Bool ?? false)
+        reply(nil)
+      }
+      screenBrightnessChannel = channel
+    }
+
     let hostRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "HostPlatform")
     if let messenger = hostRegistrar?.messenger() {
       // App-neutral name shared with wallet-core's HostPlatform. The App Store
@@ -189,6 +210,50 @@ import workmanager_apple
       SKStoreReviewController.requestReview(in: scene)
     }
     return true
+  }
+}
+
+/// Full brightness while a QR code is enlarged.
+///
+/// iOS has one brightness for the whole phone, so this keeps the user's own and
+/// gives it back when the QR code shrinks, and whenever the app's scene stops
+/// being active: full brightness must not follow the user to another app.
+final class FullBrightness {
+  private var wanted = false
+  /// The user's own brightness, while this has raised it.
+  private var kept: (screen: UIScreen, brightness: CGFloat)?
+
+  init() {
+    let center = NotificationCenter.default
+    center.addObserver(
+      forName: UIScene.willDeactivateNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.giveBack() }
+    center.addObserver(
+      forName: UIScene.didActivateNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      guard let self, self.wanted else { return }
+      self.raise()
+    }
+  }
+
+  func set(_ full: Bool) {
+    wanted = full
+    if full { raise() } else { giveBack() }
+  }
+
+  private func raise() {
+    guard kept == nil else { return }
+    let scene = UIApplication.shared.connectedScenes
+      .first { $0.activationState == .foregroundActive } as? UIWindowScene
+    guard let screen = scene?.screen else { return }
+    kept = (screen, screen.brightness)
+    screen.brightness = 1
+  }
+
+  private func giveBack() {
+    guard let kept else { return }
+    self.kept = nil
+    kept.screen.brightness = kept.brightness
   }
 }
 

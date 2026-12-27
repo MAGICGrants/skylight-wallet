@@ -22,6 +22,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
+      # lib/app_version.dart is what the app shows. The step that bumps
+      # pubspec.yaml below changes it too.
+      - name: Check that lib/app_version.dart matches pubspec.yaml
+        run: |
+          SHOWN="$(sed -n "s/^const appVersion = '\(.*\)';/\1/p" lib/app_version.dart)+$(sed -n "s/^const appBuildNumber = '\(.*\)';/\1/p" lib/app_version.dart)"
+          PUBSPEC=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+          echo "app_version.dart: $SHOWN / pubspec: $PUBSPEC"
+          if [ "$SHOWN" != "$PUBSPEC" ]; then
+            echo "::error::lib/app_version.dart ($SHOWN) does not match pubspec.yaml ($PUBSPEC)"
+            exit 1
+          fi
+
       - name: Check if pubspec version matches tag
         id: check
         run: |
@@ -53,6 +65,8 @@ jobs:
 
           echo "Updating pubspec.yaml to version ${NEW_FULL_VERSION}"
           sed -i "s/^version:.*$/version: ${NEW_FULL_VERSION}/" pubspec.yaml
+          sed -i -e "s/^const appVersion = .*/const appVersion = '${TAG_VERSION}';/" \
+            -e "s/^const appBuildNumber = .*/const appBuildNumber = '${NEW_BUILD}';/" lib/app_version.dart
 
           echo "Updated pubspec.yaml:"
           grep "^version:" pubspec.yaml

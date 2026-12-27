@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:skylight_wallet/app_version.dart';
 import 'package:skylight_wallet/l10n/app_localizations.dart';
 import 'package:skylight_wallet/l10n/shared_strings.dart';
 import 'package:skylight_wallet/util/platform.dart' show typesWalletPassword;
@@ -47,17 +47,6 @@ class _UnlockScreenState extends State<UnlockScreen> {
   // The device could not confirm its owner (a lockout, say): the recovery
   // phrase is offered as the way in instead.
   bool _offerRecoveryPhrase = false;
-  String _version = ''; // desktop footer status bar
-
-  @override
-  void initState() {
-    super.initState();
-    PackageInfo.fromPlatform().then((info) {
-      if (mounted) {
-        setState(() => _version = 'Skylight Wallet v${info.version} · build ${info.buildNumber}');
-      }
-    });
-  }
 
   @override
   void didChangeDependencies() {
@@ -178,7 +167,8 @@ class _UnlockScreenState extends State<UnlockScreen> {
         unlockButton: i18n.shared.unlockButton,
       ),
       isDesktop: _isDesktop,
-      version: _version.isEmpty ? null : _version,
+      // Desktop footer status bar.
+      version: 'Skylight Wallet v$appVersion · build $appBuildNumber',
       passwordController: _passwordController,
       obscure: _obscure,
       onToggleObscure: () => setState(() => _obscure = !_obscure),

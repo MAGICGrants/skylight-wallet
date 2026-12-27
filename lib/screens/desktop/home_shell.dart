@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:skylight_wallet/app_version.dart';
 import 'package:skylight_wallet/l10n/app_localizations.dart';
 import 'package:skylight_wallet/l10n/shared_strings.dart';
 import 'package:skylight_wallet/screens/settings.dart';
@@ -40,22 +40,6 @@ class DesktopShell extends StatefulWidget {
 }
 
 class _DesktopShellState extends State<DesktopShell> {
-  // Cached across shells: each nav click mounts a fresh shell, and a per-instance
-  // reload would blank the version line for a frame (a flicker) every time.
-  static String _cachedVersion = '';
-  String _version = _cachedVersion;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_cachedVersion.isEmpty) {
-      PackageInfo.fromPlatform().then((info) {
-        _cachedVersion = 'v${info.version} · build ${info.buildNumber}';
-        if (mounted) setState(() => _version = _cachedVersion);
-      });
-    }
-  }
-
   void _go(String route) {
     if (ModalRoute.of(context)?.settings.name == route) return;
     Navigator.pushNamed(context, route);
@@ -197,19 +181,18 @@ class _DesktopShellState extends State<DesktopShell> {
                 externalDisconnected: i18n.shared.homeTorExternalDisconnected,
               ),
             ),
-            if (_version.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 14, top: 1),
-                child: Text(
-                  'Skylight Wallet $_version',
-                  style: TextStyle(
-                    fontFamily: 'Ubuntu Mono',
-                    fontSize: 10.5,
-                    height: 1.5,
-                    color: BrandColors.inkFaint,
-                  ),
+            Padding(
+              padding: const EdgeInsets.only(left: 14, top: 1),
+              child: Text(
+                'Skylight Wallet v$appVersion · build $appBuildNumber',
+                style: TextStyle(
+                  fontFamily: 'Ubuntu Mono',
+                  fontSize: 10.5,
+                  height: 1.5,
+                  color: BrandColors.inkFaint,
                 ),
               ),
+            ),
           ],
         ),
       ),

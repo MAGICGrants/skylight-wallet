@@ -29,6 +29,11 @@ class MainActivity : FlutterFragmentActivity() {
     // on Android 14+ only accessibility tools may read or act on it.
     private val secureScreenChannel = "org.magicgrants.wallet/secure_screen"
 
+    // App-neutral name, for lib/util/qr_brightness.dart: full brightness while a
+    // QR code is enlarged. It overrides this window only, so it needs no
+    // permission and leaves the phone's own brightness setting alone.
+    private val screenBrightnessChannel = "org.magicgrants.wallet/screen_brightness"
+
     // Payment links (monero:) reach Dart over this channel and nowhere else; Dart
     // holds them until the user is past every lock (wallet_ui's PaymentLinkGate).
     // Flutter's own deep linking is off (the manifest's flutter_deeplinking_enabled
@@ -144,6 +149,22 @@ class MainActivity : FlutterFragmentActivity() {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
                         setAccessibilityDataSensitive(secure)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, screenBrightnessChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setFull" -> {
+                        window.attributes = window.attributes.apply {
+                            screenBrightness = if (call.argument<Boolean>("full") == true) {
+                                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+                            } else {
+                                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            }
+                        }
                         result.success(null)
                     }
                     else -> result.notImplemented()

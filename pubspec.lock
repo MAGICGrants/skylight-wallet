@@ -195,11 +195,13 @@ packages:
     source: hosted
     version: "2.2.0"
   fhse_native:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../fhse_native"
-      relative: true
-    source: path
+      path: "."
+      ref: b9a533d27b7f2146abbfba4ad11409d1ffaaa095
+      resolved-ref: b9a533d27b7f2146abbfba4ad11409d1ffaaa095
+      url: "https://github.com/MAGICGrants/fhse_native"
+    source: git
     version: "0.1.0"
   file:
     dependency: transitive
@@ -1140,9 +1142,11 @@ packages:
   tor_ffi_plugin:
     dependency: "direct main"
     description:
-      path: "../tor-magic"
-      relative: true
-    source: path
+      path: "."
+      ref: "4375470ef14dc31f6572a76eda057e62915f9c6a"
+      resolved-ref: "4375470ef14dc31f6572a76eda057e62915f9c6a"
+      url: "https://github.com/MAGICGrants/tor"
+    source: git
     version: "0.2.0"
   typed_data:
     dependency: transitive
@@ -1235,79 +1239,101 @@ packages:
   wallet_background:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_background"
-      relative: true
-    source: path
+      path: "packages/wallet_background"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_backup:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_backup"
-      relative: true
-    source: path
+      path: "packages/wallet_backup"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_backup_platform:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_backup_platform"
-      relative: true
-    source: path
+      path: "packages/wallet_backup_platform"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_domain:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_domain"
-      relative: true
-    source: path
+      path: "packages/wallet_domain"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_fhse:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_fhse"
-      relative: true
-    source: path
+      path: "packages/wallet_fhse"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_fiat:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_fiat"
-      relative: true
-    source: path
+      path: "packages/wallet_fiat"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_infra:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_infra"
-      relative: true
-    source: path
+      path: "packages/wallet_infra"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_monero:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_monero"
-      relative: true
-    source: path
+      path: "packages/wallet_monero"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_monero_oxide:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_monero_oxide"
-      relative: true
-    source: path
+      path: "packages/wallet_monero_oxide"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_openalias:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_openalias"
-      relative: true
-    source: path
+      path: "packages/wallet_openalias"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   wallet_ui:
     dependency: "direct main"
     description:
-      path: "../wallet-core/packages/wallet_ui"
-      relative: true
-    source: path
+      path: "packages/wallet_ui"
+      ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      resolved-ref: "7bf46735dea1bc8d375f8f223a313d5064ee6ed9"
+      url: "https://github.com/MAGICGrants/wallet-core"
+    source: git
     version: "0.1.0"
   web:
     dependency: transitive

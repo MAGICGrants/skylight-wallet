@@ -27,15 +27,22 @@ env:
 
 jobs:
   flutter-version:
-    name: Flutter version
+    name: Flutter and Rust versions
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.read.outputs.version }}
+      rust: ${{ steps.rust.outputs.version }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       - id: read
         run: echo "version=$(grep -E '^\s+flutter:\s+' pubspec.yaml | head -1 | sed 's/.*flutter:\s*//')" >> "$GITHUB_OUTPUT"
+
+      - id: rust
+        run: |
+          version=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -1)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   android:
     name: Android (emulator)
@@ -67,10 +74,14 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.flutter-version.outputs.rust }}
           targets: x86_64-linux-android
 
       - run: flutter pub get --enforce-lockfile
+
+      # The toolchain and lockfiles the release builds use.
+      - run: bash scripts/pin-rust-toolchain.sh
+        shell: bash
 
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -100,10 +111,14 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.flutter-version.outputs.rust }}
           targets: aarch64-apple-ios-sim
 
       - run: flutter pub get --enforce-lockfile
+
+      # The toolchain and lockfiles the release builds use.
+      - run: bash scripts/pin-rust-toolchain.sh
+        shell: bash
 
       - name: Boot a simulator
         run: |
@@ -172,9 +187,13 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.flutter-version.outputs.rust }}
           targets: x86_64-pc-windows-msvc
 
       - run: flutter pub get --enforce-lockfile
+
+      # The toolchain and lockfiles the release builds use.
+      - run: bash scripts/pin-rust-toolchain.sh
+        shell: bash
 
       - run: flutter test ${{ env.TEST }} -d windows

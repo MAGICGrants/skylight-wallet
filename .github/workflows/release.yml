@@ -86,6 +86,7 @@ jobs:
       version: ${{ steps.version.outputs.VERSION }}
       tag: ${{ steps.version.outputs.TAG }}
       flutter_version: ${{ steps.flutter.outputs.FLUTTER_VERSION }}
+      rust_version: ${{ steps.rust.outputs.RUST_VERSION }}
     steps:
       - name: Extract version from tag
         id: version
@@ -96,7 +97,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          sparse-checkout: pubspec.yaml
+          sparse-checkout: |
+            pubspec.yaml
+            rust-toolchain.toml
           sparse-checkout-cone-mode: false
 
       - name: Extract Flutter version from pubspec.yaml
@@ -105,6 +108,16 @@ jobs:
           FLUTTER_VERSION=$(grep -E '^\s+flutter:\s+' pubspec.yaml | head -1 | sed 's/.*flutter:\s*//')
           echo "FLUTTER_VERSION=${FLUTTER_VERSION}" >> $GITHUB_OUTPUT
           echo "Using Flutter version: ${FLUTTER_VERSION}"
+
+      # For the iOS and Windows jobs. The Android and Linux ones build in the
+      # builder image, which has this toolchain.
+      - name: Extract Rust toolchain from rust-toolchain.toml
+        id: rust
+        run: |
+          RUST_VERSION=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -1)
+          test -n "$RUST_VERSION"
+          echo "RUST_VERSION=${RUST_VERSION}" >> $GITHUB_OUTPUT
+          echo "Using Rust toolchain: ${RUST_VERSION}"
 
   build-android:
     name: Android
@@ -346,8 +359,13 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.version.outputs.rust_version }}
           targets: x86_64-pc-windows-msvc
+
+      # cargokit would otherwise build with whatever `stable` is that day.
+      - name: Pin cargokit's Rust toolchain
+        shell: bash
+        run: bash scripts/pin-rust-toolchain.sh
 
       - name: Build Windows release
         run: flutter build windows --release
@@ -389,7 +407,7 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.version.outputs.rust_version }}
           targets: aarch64-apple-ios
 
       - name: Import code signing
@@ -446,6 +464,8 @@ jobs:
       - name: Build IPA
         run: |
           flutter pub get --enforce-lockfile
+          # cargokit would otherwise build with whatever `stable` is that day.
+          bash scripts/pin-rust-toolchain.sh
           flutter build ipa --dart-define=DEMO_MODE=true --release --export-options-plist=ios/ExportOptions.plist
 
       - name: Check Swift package pins

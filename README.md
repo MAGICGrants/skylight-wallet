@@ -241,10 +241,10 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 ```
 
-cargokit builds with the `stable` toolchain. The Android and Linux release
-builds, and F-Droid's, run `scripts/pin-rust-toolchain.sh` after
-`flutter pub get`: it pins cargokit to the toolchain in `rust-toolchain.toml`
-and makes cargo use each crate's committed `Cargo.lock`.
+cargokit builds with the `stable` toolchain. The release builds, and F-Droid's,
+run `scripts/pin-rust-toolchain.sh` after `flutter pub get`: it pins cargokit to
+the toolchain in `rust-toolchain.toml` and makes cargo use each crate's
+committed `Cargo.lock`.
 
 ## Contributing
 

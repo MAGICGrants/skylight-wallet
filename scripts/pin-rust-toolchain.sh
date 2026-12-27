@@ -22,29 +22,41 @@
 # downloads that toolchain on first use.
 #
 # Run AFTER `flutter pub get` (so both packages are in PUB_CACHE) and BEFORE the
-# flutter build. Idempotent; safe if the string is already pinned.
+# flutter build. Idempotent, and replaces an earlier pin. Fails if it pinned
+# nothing: the build would go ahead on `stable`. Runs on Linux, macOS and
+# Windows (Git Bash).
 #
 set -euo pipefail
 
 CACHE="${PUB_CACHE:-$HOME/.pub-cache}"
+if command -v cygpath > /dev/null; then CACHE="$(cygpath -u "$CACHE")"; fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Single source of truth: rust-toolchain.toml (arg still overrides, for ad-hoc use).
 TOOLCHAIN="${1:-$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/rust-toolchain.toml" | head -1)}"
 
+[ -n "$TOOLCHAIN" ] || { echo "pin-rust-toolchain: no channel in $ROOT/rust-toolchain.toml" >&2; exit 1; }
+
+# GNU and BSD (macOS) sed disagree on a bare `-i`; a suffix joined to it is the
+# same on both.
+edit() { sed -i.bak "$1" "$2" && rm -f "$2.bak"; }
+
 n=0
 locked=0
 while IFS= read -r f; do
-  if grep -q "?? 'stable'" "$f"; then
-    sed -i "s/?? 'stable'/?? '$TOOLCHAIN'/" "$f"
-    n=$((n + 1))
+  if ! grep -q "toolchain\.name ?? '$TOOLCHAIN'" "$f"; then
+    edit "s/\(toolchain\.name ?? \)'[^']*'/\1'$TOOLCHAIN'/" "$f"
   fi
+  if grep -q "toolchain\.name ?? '$TOOLCHAIN'" "$f"; then n=$((n + 1)); fi
   # Force cargo to honor each plugin's committed Cargo.lock — fail rather than
   # resolve new dependency versions at build time. Idempotent.
-  if grep -q '\.\.\.extraArgs,' "$f" && ! grep -q "'--locked'" "$f"; then
-    sed -i "s/\.\.\.extraArgs,/...extraArgs, '--locked',/" "$f"
-    locked=$((locked + 1))
+  if ! grep -q "'--locked'" "$f"; then
+    edit "s/\.\.\.extraArgs,/...extraArgs, '--locked',/" "$f"
   fi
+  if grep -q "\.\.\.extraArgs, '--locked'," "$f"; then locked=$((locked + 1)); fi
 done < <(find "$CACHE" "$ROOT/plugins" -path '*/cargokit/build_tool/lib/src/builder.dart' 2>/dev/null | sort -u)
 
-echo "pin-rust-toolchain: set cargokit toolchain to $TOOLCHAIN in $n file(s), added --locked in $locked file(s) (PUB_CACHE=$CACHE, repo=$ROOT)"
-[ "$n" -gt 0 ] || echo "  (warning: no cargokit builder.dart found/patched — verify PUB_CACHE + that the string still exists)"
+echo "pin-rust-toolchain: cargokit builds with $TOOLCHAIN in $n file(s) and --locked in $locked file(s) (PUB_CACHE=$CACHE, repo=$ROOT)"
+if [ "$n" -eq 0 ] || [ "$locked" -eq 0 ]; then
+  echo "pin-rust-toolchain: no cargokit builder.dart pinned; check PUB_CACHE, and that builder.dart still has the strings this edits" >&2
+  exit 1
+fi

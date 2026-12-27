@@ -14,7 +14,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   fhse_native
   flutter_local_notifications_windows
-  flutter_zxing
   jni
   wallet_monero_oxide
   wallet_openalias

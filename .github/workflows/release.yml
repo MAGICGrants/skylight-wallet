@@ -341,12 +341,6 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y
 
-      # webcrypto builds BoringSSL, whose Windows assembly needs NASM.
-      - name: Install NASM
-        run: |
-          choco install nasm -y
-          echo "C:\Program Files\NASM" >> $env:GITHUB_PATH
-
       # cargokit builds wallet_monero_oxide (the Monero wallet library) and
       # wallet_openalias into DLLs during `flutter build windows`.
       - name: Set up Rust

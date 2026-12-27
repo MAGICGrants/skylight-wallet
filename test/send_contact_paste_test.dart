@@ -42,7 +42,7 @@ void main() {
   final onDesktop = Platform.isLinux || Platform.isMacOS || Platform.isWindows;
 
   setUpAll(() => WalletFileCrypto.kdf = const FastTestPbkdf2());
-  tearDownAll(() => WalletFileCrypto.kdf = const WebCryptoPbkdf2());
+  tearDownAll(() => WalletFileCrypto.kdf = null);
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('send_contact_paste');

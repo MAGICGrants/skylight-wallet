@@ -24,6 +24,7 @@ import 'package:wallet_domain/wallet_domain.dart'
         WalletAppConfig,
         WalletManager,
         CryptoWallet,
+        MoneroSeedCodec,
         SeedSource,
         RestorePoint,
         TxDetails,
@@ -33,7 +34,8 @@ import 'package:wallet_backup_platform/wallet_backup_platform.dart'
 import 'package:wallet_fhse/security_keys_ui.dart' show SecurityKeysUi, SecurityKeysUiConfig;
 import 'package:wallet_fhse/wallet_fhse.dart' show FhseNative, FhseWalletGuard;
 import 'package:wallet_monero/wallet_monero.dart' show MoneroWallet, closeOrphanedMoneroWallets;
-import 'package:wallet_monero_oxide/wallet_monero_oxide.dart' show OxideMoneroBackend;
+import 'package:wallet_monero_oxide/wallet_monero_oxide.dart'
+    show OxideMoneroBackend, OxidePbkdf2, OxideSeedCodec;
 import 'package:wallet_openalias/wallet_openalias.dart' show resolveOpenAlias;
 
 const _moneroDecimals = 12;
@@ -51,6 +53,11 @@ void installWalletCore() {
 
   WalletAppConfig.install(WalletAppConfig.skylight);
   CryptoWallet.aliasResolver = resolveOpenAlias;
+  // What wallet files' keys are derived with. No default: without this line
+  // nothing in the isolate could open one.
+  wcore.WalletFileCrypto.kdf = const OxidePbkdf2();
+  // Polyseed and Monero's 25-word seeds, from the library that restores them.
+  MoneroSeedCodec.current = const OxideSeedCodec();
   // Android: native Monero wallets an app isolate left open when it was
   // destroyed (swiped away) are closed by whoever takes over.
   WalletManager.closeOrphanedWallets = ({String? exceptToken}) =>

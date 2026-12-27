@@ -4,7 +4,6 @@ import 'package:bip39/src/wordlists/english.dart' show WORDLIST;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
-import 'package:polyseed/polyseed.dart';
 import 'package:provider/provider.dart';
 
 import 'package:skylight_wallet/l10n/app_localizations.dart';
@@ -18,7 +17,7 @@ import 'package:skylight_wallet/util/platform.dart';
 import 'package:skylight_wallet/util/secure_screen.dart';
 import 'package:skylight_wallet/wallet_core_glue.dart';
 import 'package:skylight_wallet/widgets/ui/ui.dart';
-import 'package:wallet_domain/wallet_domain.dart' show SeedSource, parseRestoreQr;
+import 'package:wallet_domain/wallet_domain.dart' show PolyseedSeed, SeedSource, parseRestoreQr;
 import 'package:wallet_backup_platform/backup_ui.dart' show scheduleImportWalletData;
 
 class RestoreWalletScreen extends StatefulWidget {
@@ -66,14 +65,9 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
   /// Fills the date/height fields from a polyseed's birthday, when [mnemonic] is
   /// a valid polyseed. No-op otherwise.
   void _applyPolyseedHeight(String mnemonic) {
-    if (!Polyseed.isValidSeed(mnemonic)) return;
-
-    final polyseed = Polyseed.decode(
-      mnemonic,
-      PolyseedLang.getByPhrase(mnemonic),
-      PolyseedCoin.POLYSEED_MONERO,
-    );
-    final birthdayDate = DateTime.fromMillisecondsSinceEpoch(polyseed.birthday * 1000);
+    final seed = SeedSource.detect(mnemonic);
+    if (seed is! PolyseedSeed) return;
+    final birthdayDate = seed.birthday;
 
     setState(() {
       _restoreDate = birthdayDate;

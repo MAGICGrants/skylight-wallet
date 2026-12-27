@@ -1,5 +1,4 @@
 {
-  "originHash" : "27c93eff4dfb0ee36f0f5d536b891dbb7ac5a65ff544f77bdd05550fd667147f",
   "pins" : [
     {
       "identity" : "swift-log",
@@ -15,10 +14,10 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Yubico/yubikit-swift",
       "state" : {
-        "revision" : "e19212f2efbca9af280e57542e669885de5acdc1",
-        "version" : "1.4.0"
+        "revision" : "03fe66d15b6e863e87a44c7a263b7bffedda9d79",
+        "version" : "1.5.0"
       }
     }
   ],
-  "version" : 3
+  "version" : 2
 }

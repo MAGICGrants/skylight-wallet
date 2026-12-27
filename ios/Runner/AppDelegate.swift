@@ -39,7 +39,7 @@ import workmanager_apple
     // only ever scheduled for an LWS connection on clearnet.
     WorkmanagerPlugin.registerPeriodicTask(
       withIdentifier: "\(bundleId).refresh",
-      frequency: NSNumber(value: 15 * 60)
+      earliestBeginInSeconds: NSNumber(value: 15 * 60)
     )
 
     // Longer run, only while charging and idle. This is the one that can afford

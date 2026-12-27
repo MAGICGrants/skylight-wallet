@@ -170,12 +170,6 @@ jobs:
           channel: stable
           flutter-version: ${{ needs.flutter-version.outputs.version }}
 
-      # webcrypto builds BoringSSL, whose Windows assembly needs NASM.
-      - name: Install NASM
-        run: |
-          choco install nasm -y
-          echo "C:\Program Files\NASM" >> $env:GITHUB_PATH
-
       - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
           toolchain: stable

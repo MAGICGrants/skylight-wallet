@@ -818,7 +818,7 @@
 			repositoryURL = "https://github.com/Yubico/yubikit-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 1.4.0;
+				version = 1.5.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

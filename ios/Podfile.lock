@@ -2,8 +2,6 @@ PODS:
   - fhse_native (0.1.0):
     - Flutter
   - Flutter (1.0.0)
-  - flutter_foreground_task (0.0.1):
-    - Flutter
   - flutter_secure_storage (6.0.0):
     - Flutter
   - wallet_backup_platform (0.1.0):
@@ -14,31 +12,21 @@ PODS:
     - Flutter
   - wallet_openalias (0.0.1):
     - Flutter
-  - webcrypto (0.1.1):
-    - Flutter
-    - FlutterMacOS
-  - workmanager_apple (0.0.1):
-    - Flutter
 
 DEPENDENCIES:
   - fhse_native (from `.symlinks/plugins/fhse_native/ios`)
   - Flutter (from `Flutter`)
-  - flutter_foreground_task (from `.symlinks/plugins/flutter_foreground_task/ios`)
   - flutter_secure_storage (from `.symlinks/plugins/flutter_secure_storage/ios`)
   - wallet_backup_platform (from `.symlinks/plugins/wallet_backup_platform/ios`)
   - wallet_fhse (from `.symlinks/plugins/wallet_fhse/ios`)
   - wallet_monero_oxide (from `.symlinks/plugins/wallet_monero_oxide/ios`)
   - wallet_openalias (from `.symlinks/plugins/wallet_openalias/ios`)
-  - webcrypto (from `.symlinks/plugins/webcrypto/darwin`)
-  - workmanager_apple (from `.symlinks/plugins/workmanager_apple/ios`)
 
 EXTERNAL SOURCES:
   fhse_native:
     :path: ".symlinks/plugins/fhse_native/ios"
   Flutter:
     :path: Flutter
-  flutter_foreground_task:
-    :path: ".symlinks/plugins/flutter_foreground_task/ios"
   flutter_secure_storage:
     :path: ".symlinks/plugins/flutter_secure_storage/ios"
   wallet_backup_platform:
@@ -49,23 +37,16 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/wallet_monero_oxide/ios"
   wallet_openalias:
     :path: ".symlinks/plugins/wallet_openalias/ios"
-  webcrypto:
-    :path: ".symlinks/plugins/webcrypto/darwin"
-  workmanager_apple:
-    :path: ".symlinks/plugins/workmanager_apple/ios"
 
 SPEC CHECKSUMS:
   fhse_native: 81771cc2d62b5c300e82a4724ffd4ea1b66ea902
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  flutter_foreground_task: a159d2c2173b33699ddb3e6c2a067045d7cebb89
   flutter_secure_storage: 1ed9476fba7e7a782b22888f956cce43e2c62f13
   wallet_backup_platform: 9e2b9954364328d6c9e0a80dd1d3cc68e2abd7f4
   wallet_fhse: 828e81a0310a8cc3e4aa770cc44c2e22e26fc766
   wallet_monero_oxide: 08cc7508a945af4b2d252c283a7c8d5a636063e2
   wallet_openalias: cdf99605b41ace6ebbc32c26cfa2e124f53cca5b
-  webcrypto: a5f5eb3e375cf0a99993e207e97cdcab5c94ce2e
-  workmanager_apple: 904529ae31e97fc5be632cf628507652294a0778
 
-PODFILE CHECKSUM: abb7e9f3d18e33b61c1fd30040cfe43c792b79df
+PODFILE CHECKSUM: 168db8c5ab8aa91c04ba384c7235b2d60528d5ee
 
 COCOAPODS: 1.17.0

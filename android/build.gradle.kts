@@ -20,13 +20,13 @@ subprojects {
             // whose native libraries are linked for 4 KB ("Your app does not
             // support 16 KB memory page sizes"). Under NDK r27 that alignment
             // is opt-in per module, and plugin modules do not inherit the app
-            // module's settings -- every plugin here compiles against NDK 27
-            // even though app/build.gradle.kts pins 28.1.
+            // module's settings -- each plugin compiles against the NDK it pins or
+            // else AGP's default (28.2 under AGP 9.5, for flutter_zxing), not the
+            // 28.1 that app/build.gradle.kts pins.
             //
             // flutter_zxing opts in for itself and comes out correct; setting
-            // this for every subproject keeps a source-built plugin (as in
-            // spice's webcrypto, which skylight doesn't ship) from reintroducing
-            // a misaligned library.
+            // this for every subproject keeps a source-built plugin that does
+            // not from introducing a misaligned library.
             defaultConfig {
                 externalNativeBuild {
                     cmake {

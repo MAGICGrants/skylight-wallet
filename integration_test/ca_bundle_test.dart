@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:polyseed/polyseed.dart';
 import 'package:wallet_domain/wallet_domain.dart';
 import 'package:wallet_infra/testing.dart';
 import 'package:wallet_infra/wallet_infra.dart';
@@ -97,10 +96,7 @@ Future<T> _withWallet<T>(
   final manager = await backend.getWalletManager(kind);
   final wallet = await backend.createWalletFromPolyseed(
     manager,
-    mnemonic: Polyseed.create().encode(
-      PolyseedLang.getByEnglishName('English'),
-      PolyseedCoin.POLYSEED_MONERO,
-    ),
+    mnemonic: const OxideSeedCodec().newPolyseed(),
     seedOffset: '',
     restoreHeight: 0,
     path: '${dir.path}/wallet_${_wallets++}',

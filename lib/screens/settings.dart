@@ -22,7 +22,8 @@ import 'package:wallet_fhse/security_keys_ui.dart'
     show AppLockTile, DesktopAutoLockTile, FhseLocalizations, SecurityKeysState, securityKeysState;
 import 'package:wallet_domain/wallet_domain.dart' show AddressLabelModel, OpenAliasMode;
 import 'package:wallet_fhse/wallet_fhse.dart' show SecurityKeyService;
-import 'package:wallet_infra/wallet_infra.dart' show SyncFrequency, loadSyncFrequency;
+import 'package:wallet_infra/wallet_infra.dart'
+    show NumberSeparators, SyncFrequency, loadSyncFrequency;
 import 'package:skylight_wallet/services/notifications_service.dart';
 import 'package:skylight_wallet/services/shared_preferences_service.dart';
 import 'package:skylight_wallet/services/tor_settings_service.dart';
@@ -341,6 +342,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _showNumberSeparators() => showNumberSeparatorsSheet(
+    context,
+    strings: AppLocalizations.of(context)!.shared,
+    currency: context.read<FiatRateModel>().fiatCurrency,
+    iconBg: BrandColors.surfaceTinted,
+    iconColor: BrandColors.primaryDeep,
+  );
+
   void _showConnectionSettings() async {
     final i18n = AppLocalizations.of(context)!;
 
@@ -530,6 +539,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: trimDecimalsValue(i18n.shared, fiatRate.trimDecimals, fiatRate.fiatCurrency),
               onTap: _showTrimDecimals,
             ),
+          SettingsNavTile(
+            title: i18n.shared.numberSeparatorsLabel,
+            value: numberSeparatorsValue(NumberSeparators.current),
+            onTap: _showNumberSeparators,
+          ),
         ],
       ),
       SettingsGroup(

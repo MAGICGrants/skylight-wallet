@@ -49,7 +49,7 @@ import 'package:wallet_backup_platform/backup_ui.dart';
 import 'package:wallet_domain/wallet_domain.dart'
     show AddressLabelModel, AppSession, WalletManager, parsePaymentUri;
 import 'package:wallet_fhse/security_keys_ui.dart';
-import 'package:wallet_infra/wallet_infra.dart' show HostPlatform;
+import 'package:wallet_infra/wallet_infra.dart' show HostPlatform, NumberSeparators;
 
 void main() async {
   // Catch all uncaught async errors
@@ -86,6 +86,8 @@ void main() async {
 
       // Before anything reads Sync Frequency: the tasks, the service, a wallet open.
       await migrateSyncSettings();
+      // Before the first screen writes an amount.
+      await NumberSeparators.load();
 
       if (Platform.isAndroid) {
         registerPeriodicTasks();
@@ -407,7 +409,7 @@ class _AppRootState extends State<_AppRoot>
                     // Desktop: Cmd+[ / Alt+Left goes back a screen.
                     child: DesktopBackShortcut(
                       navigatorKey: _navigatorKey,
-                      child: child ?? const SizedBox.shrink(),
+                      child: NumberSeparatorsScope(child: child ?? const SizedBox.shrink()),
                     ),
                   );
                 },

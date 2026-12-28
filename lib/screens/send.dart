@@ -1196,10 +1196,10 @@ class _SendScreenState extends State<SendScreen> {
     // An estimate keeps its "~" and 5 decimals; the fee of a transaction
     // already built (a Max send) is exact, so it shows every digit.
     final feeText = fee.isEstimate
-        ? '~${feeXmr.toStringAsFixed(5)}'
+        ? '~${userNumber(feeXmr.toStringAsFixed(5))}'
         : formatExactAmount(BigInt.from(fee.piconero), _xmrDecimals);
     final feeSpoken = fee.isEstimate
-        ? feeXmr.toStringAsFixed(5)
+        ? userNumber(feeXmr.toStringAsFixed(5))
         : formatExactAmount(BigInt.from(fee.piconero), _xmrDecimals);
     return Row(
       mainAxisSize: MainAxisSize.min,

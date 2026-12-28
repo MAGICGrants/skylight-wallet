@@ -28,8 +28,7 @@ import 'package:wallet_domain/wallet_domain.dart'
         MoneroSeedCodec,
         SeedSource,
         RestorePoint,
-        TxDetails,
-        baseUnitsToDecimalString;
+        TxDetails;
 import 'package:wallet_backup_platform/wallet_backup_platform.dart'
     show MetadataBackupConfig, MetadataBackupSetup;
 import 'package:wallet_fhse/security_keys_ui.dart' show SecurityKeysUi, SecurityKeysUiConfig;
@@ -38,6 +37,7 @@ import 'package:wallet_monero/wallet_monero.dart' show MoneroWallet, closeOrphan
 import 'package:wallet_monero_oxide/wallet_monero_oxide.dart'
     show OxideMoneroBackend, OxidePbkdf2, OxideSeedCodec;
 import 'package:wallet_openalias/wallet_openalias.dart' show resolveOpenAlias;
+import 'package:wallet_ui/wallet_ui.dart' show formatExactAmount;
 
 const _moneroDecimals = 12;
 
@@ -107,12 +107,16 @@ void installWalletCore() {
       await SharedPreferencesService.get<bool>(SharedPreferencesKeys.loggingEnabled) ?? false;
 
   CryptoWallet.incomingTxNotifier = (tx, _) {
-    final amount =
-        double.tryParse(baseUnitsToDecimalString(tx.amountBaseUnits, _moneroDecimals)) ?? 0;
-    void show() => NotificationService().showIncomingTxNotification(
-      title: 'Incoming transaction',
-      body: 'You received $amount XMR',
-    );
+    Future<void> show() async {
+      // A background run has its own isolate, which has not read them yet.
+      await wcore.NumberSeparators.load();
+      final amount = formatExactAmount(tx.amountBaseUnits, _moneroDecimals, symbol: 'XMR');
+      await NotificationService().showIncomingTxNotification(
+        title: 'Incoming transaction',
+        body: 'You received $amount',
+      );
+    }
+
     if (!_isMobile) {
       // Desktop has no notifications toggle (it's Android/iOS-only), so it always
       // shows an incoming-tx notification.

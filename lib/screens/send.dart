@@ -610,12 +610,17 @@ class _SendScreenState extends State<SendScreen> {
           : null,
       highFeeToken: _highFeeToken,
       highFeePercent: showHighFeeWarning ? '${(feeRatio * 100).round()}%' : null,
-      onConfirm: () => _commitTx(
-        tx,
-        destinationAddress,
-        onUnresolved: () => unresolved = true,
-        onConnectionFailed: () => connectionFailed = true,
-      ),
+      onConfirm: () {
+        // The form too, until the sheet has said how it ended: were the sheet
+        // to go meanwhile, its Send must not be there for a second payment.
+        if (mounted) setState(() => _isLoading = true);
+        return _commitTx(
+          tx,
+          destinationAddress,
+          onUnresolved: () => unresolved = true,
+          onConnectionFailed: () => connectionFailed = true,
+        );
+      },
     );
 
     // Nothing sent: toast already shown, stay on the form.

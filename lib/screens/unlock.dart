@@ -16,10 +16,13 @@ import 'package:wallet_fhse/security_keys_ui.dart'
         FhseLocalizations,
         showAppLockRecoveryPhrase,
         unlockAppLockWithDevice,
-        unlockAppLockWithPassword;
+        unlockAppLockWithPassword,
+        walletCannotOpen,
+        walletOffersRestore,
+        walletOpenProblem;
 
 class UnlockScreen extends StatefulWidget {
-  const UnlockScreen({super.key, this.onUnlocked, this.onKeyNeeded});
+  const UnlockScreen({super.key, this.onUnlocked, this.onKeyNeeded, this.onCannotOpen});
 
   /// Set when this is App Lock's cover over the screens the user left
   /// (`AppLockCover`), which has no route to pop: the app hides the cover.
@@ -28,6 +31,10 @@ class UnlockScreen extends StatefulWidget {
   /// The cover's way on when the wallet closed meanwhile and a security key
   /// comes next: the app replaces its stack with the key screen.
   final VoidCallback? onKeyNeeded;
+
+  /// The cover's way on when the wallet closed meanwhile and does not open
+  /// again: the app replaces its stack with this screen as a route.
+  final VoidCallback? onCannotOpen;
 
   @override
   State<UnlockScreen> createState() => _UnlockScreenState();
@@ -47,6 +54,8 @@ class _UnlockScreenState extends State<UnlockScreen> {
   // The device could not confirm its owner (a lockout, say): the recovery
   // phrase is offered as the way in instead.
   bool _offerRecoveryPhrase = false;
+  // The wallet cannot be opened, and restoring it from its phrase is a way on.
+  bool _offerRestore = false;
 
   @override
   void didChangeDependencies() {
@@ -55,10 +64,15 @@ class _UnlockScreenState extends State<UnlockScreen> {
     // changes -- a locale or theme flip, for instance -- and _promptUnlock
     // reads Localizations. Without this the biometric sheet is raised a second
     // time on top of the first, which iOS resolves by cancelling both.
-    if (_started || _isDesktop) return;
+    if (_started) return;
     _started = true;
+    // Here because no wallet opened behind the home: say why, and leave asking
+    // again to the button.
+    final cannotOpen = widget.onUnlocked == null && walletCannotOpen(context);
+    if (cannotOpen) _showCannotOpen();
+    if (_isDesktop) return;
     _resolveBiometricLabel();
-    _promptUnlock();
+    if (!cannotOpen) _promptUnlock();
   }
 
   /// iOS labels the affordance by the device's biometric (Face ID / Touch ID);
@@ -86,12 +100,36 @@ class _UnlockScreenState extends State<UnlockScreen> {
   }
 
   Future<void> _promptUnlock() async {
+    if (_isLoading) return;
+    setState(() {
+      // Shown while a wallet is moved over to new files, which takes a while.
+      _isLoading = true;
+      _error = null;
+    });
     final outcome = await unlockAppLockWithDevice(
       context,
       reason: AppLocalizations.of(context)!.shared.unlockWalletReason,
     );
-    if (mounted) _show(outcome);
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    _show(outcome);
   }
+
+  /// Why the wallet cannot be opened (wallet_fhse's [walletOpenProblem]), and
+  /// the restore screen where that is a way on.
+  void _showCannotOpen() => setState(() {
+    _error = walletFileProblemMessage(
+      AppLocalizations.of(context)!.shared,
+      walletOpenProblem(context),
+      appName: appShortName,
+    );
+    _offerRestore = walletOffersRestore(context);
+  });
+
+  /// Restores from the recovery phrase over a wallet that does not open, whose
+  /// files are kept aside.
+  void _restoreFromPhrase() =>
+      Navigator.pushNamed(context, '/restore_wallet', arguments: const StartOver());
 
   /// The device could not confirm its owner: the recovery phrase opens the
   /// wallet instead (and stands in for a security key, when keys are on).
@@ -141,8 +179,22 @@ class _UnlockScreenState extends State<UnlockScreen> {
         }
         setState(() => _offerRecoveryPhrase = true);
         showBrandToast(context, i18n.shared.unlockUnableToAuthError);
+      case AppLockUnlock.cannotOpen:
+        // The cover is above the navigator and has nowhere to go from; the
+        // unlock screen itself takes its place.
+        final onCannotOpen = widget.onCannotOpen;
+        if (onCannotOpen != null) return onCannotOpen();
+        _showCannotOpen();
       case AppLockUnlock.wrongPassword:
-        setState(() => _error = i18n.shared.unlockIncorrectPasswordError);
+        setState(() {
+          _error = i18n.shared.unlockIncorrectPasswordError;
+          // Only the files could tell, and none opened: the password may be
+          // forgotten.
+          _offerRestore =
+              widget.onUnlocked == null &&
+              walletCannotOpen(context) &&
+              walletOffersRestore(context);
+        });
       case AppLockUnlock.boundToAnotherPc:
         setState(() => _error = FhseLocalizations.of(context).unlockBoundToAnotherPc);
     }
@@ -177,10 +229,12 @@ class _UnlockScreenState extends State<UnlockScreen> {
       biometricLabel: _biometricLabel,
       onUnlockPassword: _unlockWithPassword,
       onUnlockBiometric: _promptUnlock,
-      recoveryLabel: _offerRecoveryPhrase
+      recoveryLabel: _offerRestore
+          ? i18n.shared.restoreWalletTitle
+          : _offerRecoveryPhrase
           ? FhseLocalizations.of(context).securityKeyUseRecoveryPhrase
           : null,
-      onUseRecoveryPhrase: _useRecoveryPhrase,
+      onUseRecoveryPhrase: _offerRestore ? _restoreFromPhrase : _useRecoveryPhrase,
     );
   }
 }

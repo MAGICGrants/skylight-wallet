@@ -29,7 +29,7 @@ void main() {
     WalletLog.sink = MemoryLogSink();
     final backend = FakeMoneroBackend()..addressValidator = (a, _) => a == address;
     final wallet = MoneroWallet(backend: backend);
-    backend.existingWalletPaths.add(await wallet.walletPathForType('lws'));
+    backend.existingWalletPaths.add(await wallet.resolveWalletPath());
     await wallet.openExisting(password: 'pw');
     adapter = MoneroWalletAdapter(wallet, readStoredSeed: () async => null);
 

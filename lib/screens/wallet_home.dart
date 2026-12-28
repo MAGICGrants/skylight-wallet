@@ -173,13 +173,15 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> with WidgetsBinding
     final incoming = sections.incoming(coins);
     final chart = sections.chart(coins);
     // The server still waiting to approve this wallet, said where it matters.
-    final notice = switch (wallet.lwsPendingApproval) {
+    final approval = switch (wallet.lwsPendingApproval) {
       null => null,
       LwsPendingApproval.account => WarningCallout(i18n.shared.lwsAwaitingApprovalAccount),
       LwsPendingApproval.restoreHeight => WarningCallout(
         i18n.shared.lwsAwaitingApprovalRestoreHeight,
       ),
     };
+    // With what the balance leaves out, and what an update to new files did.
+    final notice = walletNotices(wallet: cw, appName: appShortName, first: approval);
     final checklist = securityChecklistCard(
       checklist: _checklist,
       labels: securityChecklistLabels(i18n),

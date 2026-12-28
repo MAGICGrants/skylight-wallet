@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:skylight_wallet/models/app_wallet.dart';
 import 'package:skylight_wallet/models/monero_wallet_adapter.dart';
 import 'package:skylight_wallet/widgets/tx_details.dart' show TxDetailsDialog;
+import 'package:skylight_wallet/app_version.dart' show appVersion;
 import 'package:skylight_wallet/periodic_tasks.dart'
     show applyBackgroundTaskRegistration, backgroundDispatcher;
 import 'package:skylight_wallet/services/foreground_sync_service.dart'
@@ -142,7 +143,9 @@ Future<bool> startupWalletManager(BuildContext context) =>
     _loadExistingWalletManager(Provider.of<WalletManager>(context, listen: false));
 
 Future<bool> _loadExistingWalletManager(WalletManager manager) async {
-  if (await manager.hasAnyExistingWallet()) {
+  // Finishes what a delete or a restore cut short left first. Throws when the
+  // files cannot be read, which is not the same as no wallet.
+  if (await manager.startUp()) {
     // App Lock is always on, so nothing is decrypted before the user gets past
     // it: the unlock screen opens the wallet (wallet_fhse's
     // unlockAppLockWithDevice). Linux and Windows wait for the typed password
@@ -191,17 +194,24 @@ void setWalletPassword(BuildContext context, String password) {
 }
 
 /// Restores the wallet from a mnemonic at [restoreHeight], then opens + syncs.
-/// Throws Exception('Invalid mnemonic.') on an unrecognized seed.
+/// Throws Exception('Invalid mnemonic.') on an unrecognized seed. [startOver]
+/// is from the unlock screen, over a wallet that does not open: its files are
+/// kept aside.
 Future<void> restoreWallet(
   BuildContext context, {
   required String mnemonic,
   required int restoreHeight,
+  bool startOver = false,
 }) async {
   final manager = Provider.of<WalletManager>(context, listen: false);
   final seed = SeedSource.detect(mnemonic);
   if (seed == null) throw Exception('Invalid mnemonic.');
   if (!manager.hasPassword) manager.useGeneratedPassword();
-  await manager.restoreAll(seed: seed, from: RestorePoint.height(restoreHeight));
+  await manager.restoreAll(
+    seed: seed,
+    from: RestorePoint.height(restoreHeight),
+    startOver: startOver,
+  );
   manager.syncInBackground();
 }
 
@@ -309,4 +319,5 @@ const int moneroNetworkType = int.fromEnvironment('MONERO_NETWORK');
 MoneroWallet newMoneroWallet() => MoneroWallet(
   backend: const OxideMoneroBackend(),
   networkTypeOverride: moneroNetworkType == 0 ? null : moneroNetworkType,
+  appVersion: appVersion,
 );

@@ -120,6 +120,7 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
       _applyPolyseedHeight(mnemonic);
     }
     final restoreHeight = _restoreHeight;
+    final startOver = StartOver.of(context);
 
     // Linux and Windows add a password step; elsewhere there is no password
     // screen (the device's App Lock guards a generated one), so it restores the
@@ -131,7 +132,12 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
         '/create_wallet_password',
         arguments: CreateWalletPasswordArgs(
           commit: (ctx) async {
-            await restoreWallet(ctx, mnemonic: mnemonic, restoreHeight: restoreHeight);
+            await restoreWallet(
+              ctx,
+              mnemonic: mnemonic,
+              restoreHeight: restoreHeight,
+              startOver: startOver,
+            );
             if (ctx.mounted) scheduleImportWalletData(ctx);
             return restoreHeight;
           },
@@ -147,7 +153,12 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
     final i18n = AppLocalizations.of(context)!;
     setState(() => _committing = true);
     try {
-      await restoreWallet(context, mnemonic: mnemonic, restoreHeight: restoreHeight);
+      await restoreWallet(
+        context,
+        mnemonic: mnemonic,
+        restoreHeight: restoreHeight,
+        startOver: StartOver.of(context),
+      );
     } on Exception catch (error) {
       if (!mounted) return;
       setState(() => _committing = false);

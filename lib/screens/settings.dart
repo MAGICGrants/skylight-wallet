@@ -305,7 +305,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _deleteWallet() async {
-    await deleteWallet(context);
+    try {
+      await deleteWallet(context);
+    } catch (e) {
+      // Only when nothing was deleted: the app could not write that it began.
+      log(LogLevel.error, 'Deleting the wallet failed: $e');
+      if (mounted) showBrandToast(context, AppLocalizations.of(context)!.shared.unknownError);
+      return;
+    }
     if (mounted) {
       Navigator.pushNamedAndRemoveUntil(context, '/welcome', (Route<dynamic> route) => false);
     }

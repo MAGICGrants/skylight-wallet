@@ -1,8 +1,7 @@
-// Desktop Send keeps a contact's name on that contact's own address only (MAGIC
-// Grants AI audit 2026-10-20, M-03). The desktop form keeps Paste beside the
-// contact card, and pressing it used to leave the contact's name over the
-// clipboard's address, through to the confirm sheet, while the tx paid the
-// clipboard's address.
+// Desktop Send keeps a contact's name on that contact's own address only. The
+// desktop form keeps Paste beside the contact card, and pressing it used to
+// leave the contact's name over the clipboard's address, through to the confirm
+// sheet, while the tx paid the clipboard's address.
 //
 // Runs where the desktop form does: a Linux, macOS or Windows host
 // (`isDesktopLayout`). Nothing leaves the machine: the Monero wallet is

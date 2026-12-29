@@ -11,6 +11,7 @@ import 'package:skylight_wallet/models/fiat_rate_model.dart';
 import 'package:skylight_wallet/periodic_tasks.dart' show applyBackgroundTaskRegistration;
 import 'package:skylight_wallet/screens/desktop/home_shell.dart';
 import 'package:skylight_wallet/services/tor_service.dart';
+import 'package:skylight_wallet/services/tor_settings_service.dart';
 import 'package:skylight_wallet/util/platform.dart';
 import 'package:skylight_wallet/wallet_core_glue.dart';
 import 'package:skylight_wallet/screens/verify_seed.dart';
@@ -127,11 +128,17 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> with WidgetsBinding
     showBrandToast(context, i18n.shared.sendTransactionSuccessfullySent);
   }
 
+  /// Tor itself while it is off, and once it is on the server, whose own switch
+  /// is what is left.
+  Future<void> _openTorStep() => TorSettingsService.sharedInstance.torMode == TorMode.disabled
+      ? showTorSettingsSheet(context)
+      : showConnectionSettingsSheet(context);
+
   Future<void> _openStep(SecurityStep step) => switch (step) {
     SecurityStep.verifySeed =>
       isDesktop ? showVerifySeedSheet(context) : Navigator.pushNamed(context, '/verify_seed'),
     SecurityStep.autoBackup => Navigator.pushNamed(context, '/metadata_backup'),
-    SecurityStep.tor => showTorSettingsSheet(context),
+    SecurityStep.tor => _openTorStep(),
     SecurityStep.privateLookups => showPrivateLookupSheets(context),
     SecurityStep.securityKeys => Navigator.pushNamed(context, '/advanced_security'),
   };

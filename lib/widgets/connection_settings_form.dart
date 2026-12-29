@@ -7,6 +7,7 @@ import 'package:skylight_wallet/util/logging.dart';
 
 import 'package:skylight_wallet/l10n/app_localizations.dart';
 import 'package:skylight_wallet/l10n/shared_strings.dart';
+import 'package:skylight_wallet/models/wallet_types.dart' show LWSConnectionDetails;
 import 'package:skylight_wallet/wallet_core_glue.dart';
 import 'package:skylight_wallet/services/tor_service.dart';
 import 'package:skylight_wallet/widgets/ui/ui.dart';
@@ -102,7 +103,7 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
     final conn = await wallet.getPersistedConnection();
     if (!mounted) return;
 
-    final useTor = conn.useTor && TorSettingsService.sharedInstance.torMode != TorMode.disabled;
+    final useTor = _startsWithTor(conn);
     final type = connectionTypeOptions.contains(conn.connectionType) ? conn.connectionType : 'lws';
     setState(() {
       _addressController.text = conn.address;
@@ -112,9 +113,19 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
       _connectionType = type;
     });
 
-    if (conn.useTor && TorSettingsService.sharedInstance.torMode == TorMode.builtIn) {
-      _pollTorStatus();
-    }
+    _watchTorStart();
+  }
+
+  /// "Use Tor" as saved, or on for a server not set up yet when Tor is.
+  bool _startsWithTor(LWSConnectionDetails saved) => startsWithTor(
+    savedAddress: saved.address,
+    savedUseTor: saved.useTor,
+    torMode: TorSettingsService.sharedInstance.torMode,
+  );
+
+  /// Follows the built-in Tor while it starts, for a connection that uses it.
+  void _watchTorStart() {
+    if (_useTor && TorSettingsService.sharedInstance.torMode == TorMode.builtIn) _pollTorStatus();
   }
 
   Future<void> _scanQrCode() async {
@@ -223,7 +234,7 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
     // The user may have tapped another type while this was in flight.
     if (!mounted || _connectionType != type) return;
 
-    final useTor = conn.useTor && TorSettingsService.sharedInstance.torMode != TorMode.disabled;
+    final useTor = _startsWithTor(conn);
     setState(() {
       _addressController.text = conn.address;
       _customProxyPortController.text = conn.proxyPort;
@@ -233,6 +244,7 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
       _connectionSuccess = false;
       _errorMessage = null;
     });
+    _watchTorStart();
   }
 
   String _connectionTypeLabel(AppLocalizations i18n, String type) {

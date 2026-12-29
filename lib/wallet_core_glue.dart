@@ -266,15 +266,20 @@ Future<void> deleteWallet(BuildContext context) async {
 /// Rebuilds the wallet if the server kind (LWS↔node) changed, then resyncs.
 void applyConnectionChange(BuildContext context) {
   final manager = Provider.of<WalletManager>(context, listen: false);
-  // Restart the foreground service too, so its isolate re-reads the new server,
-  // and re-register the background tasks, which depend on LWS or node and on
-  // Tor; both only once the wallet has been rebuilt for it.
-  unawaited(
-    manager
-        .applyConnectionChange('XMR')
-        .then((_) => restartForegroundSyncIfRunning())
-        .then((_) => applyBackgroundTaskRegistration()),
-  );
+  unawaited(() async {
+    try {
+      await manager.applyConnectionChange('XMR');
+    } catch (e) {
+      // No answer yet, or locked meanwhile. The rest does not depend on it.
+      wcore.log(wcore.LogLevel.warn, 'A saved connection did not connect: ${e.runtimeType}');
+    }
+    // The foreground service too, so its isolate re-reads the new server.
+    await restartForegroundSyncIfRunning();
+    // Only once the wallet has been rebuilt for the new server: the background
+    // tasks depend on LWS or node and on Tor. Not with the wallet closed: looking
+    // for the new kind's file, and not finding it, would undo what was saved.
+    if (manager.getWallet('XMR')?.isLoaded ?? false) await applyBackgroundTaskRegistration();
+  }());
 }
 
 // ----- Security keys (FHSE) -----

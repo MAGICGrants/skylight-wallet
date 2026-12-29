@@ -9,7 +9,6 @@ import 'package:skylight_wallet/l10n/shared_strings.dart';
 import 'package:skylight_wallet/models/app_wallet.dart';
 import 'package:skylight_wallet/models/contact_model.dart';
 import 'package:skylight_wallet/models/fiat_rate_model.dart';
-import 'package:skylight_wallet/widgets/connection_settings_form.dart';
 import 'package:skylight_wallet/models/language_model.dart';
 import 'package:skylight_wallet/models/theme_model.dart';
 import 'package:skylight_wallet/screens/lws_keys.dart';
@@ -351,26 +350,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   );
 
   void _showConnectionSettings() async {
-    final i18n = AppLocalizations.of(context)!;
-
-    void onSaved() {
-      // Rebuilds the wallet if the server kind (LWS↔node) changed, then resyncs.
-      applyConnectionChange(context);
-      Provider.of<FiatRateModel>(context, listen: false).startService();
-      Navigator.pop(context);
-    }
-
-    await showSettingsFormSheet(
-      context,
-      icon: Icons.dns,
-      title: i18n.settingsConnectionSettingsLabel,
-      form: ConnectionSettingsForm(
-        saveButtonLabel: i18n.shared.save,
-        onSaved: onSaved,
-        isInDialog: true,
-        onCancel: () => Navigator.pop(context),
-      ),
-    );
+    await showConnectionSettingsSheet(context);
     // The connection address subtitle follows the wallet, but the Tor mode row
     // reads a singleton — refresh so an edit here shows immediately.
     if (mounted) setState(() {});

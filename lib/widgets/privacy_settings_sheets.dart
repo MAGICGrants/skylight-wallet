@@ -6,6 +6,7 @@ import 'package:skylight_wallet/l10n/app_localizations.dart';
 import 'package:skylight_wallet/l10n/shared_strings.dart';
 import 'package:skylight_wallet/wallet_core_glue.dart';
 import 'package:skylight_wallet/models/fiat_rate_model.dart';
+import 'package:skylight_wallet/widgets/connection_settings_form.dart';
 import 'package:skylight_wallet/widgets/fiat_api_settings_form.dart';
 import 'package:skylight_wallet/widgets/tor_settings_form.dart';
 import 'package:skylight_wallet/widgets/ui/ui.dart';
@@ -89,6 +90,29 @@ Future<void> showSettingsFormSheet(
         ),
       );
     },
+  );
+}
+
+/// The server, and whether it is reached over Tor. Saving reconnects the
+/// wallet, rebuilt first if the server kind (LWS↔node) changed.
+Future<void> showConnectionSettingsSheet(BuildContext context) {
+  final i18n = AppLocalizations.of(context)!;
+  return showSettingsFormSheet(
+    context,
+    icon: Icons.dns,
+    title: i18n.settingsConnectionSettingsLabel,
+    form: Builder(
+      builder: (formContext) => ConnectionSettingsForm(
+        saveButtonLabel: i18n.shared.save,
+        onSaved: () {
+          applyConnectionChange(formContext);
+          Provider.of<FiatRateModel>(formContext, listen: false).startService();
+          Navigator.pop(formContext);
+        },
+        isInDialog: true,
+        onCancel: () => Navigator.pop(formContext),
+      ),
+    ),
   );
 }
 

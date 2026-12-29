@@ -531,7 +531,17 @@ class _SendScreenState extends State<SendScreen> {
           });
         }
       } else {
-        showBrandToast(context, i18n.shared.txBuildFailureMessage(error));
+        setState(() {
+          _isLoading = false;
+        });
+        await showTxBuildFailure(context, i18n.shared, error);
+        if (!mounted) return;
+        if (isAboutRefusedPayment(error)) {
+          // Read now, so the wallet builds again; the fee as well, which Max has
+          // from a build that stopped too.
+          _lastFeeFetchKey = '';
+          unawaited(_revalidate());
+        }
       }
     }
 

@@ -11,6 +11,7 @@ import 'package:skylight_wallet/models/fiat_rate_model.dart';
 import 'package:skylight_wallet/periodic_tasks.dart' show applyBackgroundTaskRegistration;
 import 'package:skylight_wallet/screens/desktop/home_shell.dart';
 import 'package:skylight_wallet/services/tor_service.dart';
+import 'package:skylight_wallet/services/tor_settings_service.dart';
 import 'package:skylight_wallet/util/platform.dart';
 import 'package:skylight_wallet/wallet_core_glue.dart';
 import 'package:skylight_wallet/screens/verify_seed.dart';
@@ -127,11 +128,17 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> with WidgetsBinding
     showBrandToast(context, i18n.shared.sendTransactionSuccessfullySent);
   }
 
+  /// Tor itself while it is off, and once it is on the server, whose own switch
+  /// is what is left.
+  Future<void> _openTorStep() => TorSettingsService.sharedInstance.torMode == TorMode.disabled
+      ? showTorSettingsSheet(context)
+      : showConnectionSettingsSheet(context);
+
   Future<void> _openStep(SecurityStep step) => switch (step) {
     SecurityStep.verifySeed =>
       isDesktop ? showVerifySeedSheet(context) : Navigator.pushNamed(context, '/verify_seed'),
     SecurityStep.autoBackup => Navigator.pushNamed(context, '/metadata_backup'),
-    SecurityStep.tor => showTorSettingsSheet(context),
+    SecurityStep.tor => _openTorStep(),
     SecurityStep.privateLookups => showPrivateLookupSheets(context),
     SecurityStep.securityKeys => Navigator.pushNamed(context, '/advanced_security'),
   };
@@ -173,13 +180,15 @@ class _WalletHomeScreenState extends State<WalletHomeScreen> with WidgetsBinding
     final incoming = sections.incoming(coins);
     final chart = sections.chart(coins);
     // The server still waiting to approve this wallet, said where it matters.
-    final notice = switch (wallet.lwsPendingApproval) {
+    final approval = switch (wallet.lwsPendingApproval) {
       null => null,
       LwsPendingApproval.account => WarningCallout(i18n.shared.lwsAwaitingApprovalAccount),
       LwsPendingApproval.restoreHeight => WarningCallout(
         i18n.shared.lwsAwaitingApprovalRestoreHeight,
       ),
     };
+    // With what the balance leaves out, and what an update to new files did.
+    final notice = walletNotices(wallet: cw, appName: appShortName, first: approval);
     final checklist = securityChecklistCard(
       checklist: _checklist,
       labels: securityChecklistLabels(i18n),
@@ -277,7 +286,7 @@ class _ConnectionRow extends StatelessWidget {
               trailing,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'Ubuntu Mono',
+                fontFamily: BrandFonts.text,
                 fontSize: 13,
                 height: 1,
                 color: disconnected ? BrandColors.error : BrandColors.inkMuted,
@@ -334,7 +343,7 @@ class _SyncStatusPill extends StatelessWidget {
             Text(
               text,
               style: TextStyle(
-                fontFamily: 'Ubuntu',
+                fontFamily: BrandFonts.text,
                 fontSize: 12.5,
                 height: 1,
                 color: BrandColors.inkMuted,

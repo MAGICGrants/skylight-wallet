@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'package:skylight_wallet/l10n/app_localizations.dart';
@@ -208,10 +207,9 @@ class _TorSettingsFormState extends State<TorSettingsForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ModeSelectCard(
-          title: i18n.shared.torSettingsModeBuiltIn,
+          title: i18n.shared.torChoiceBuiltInTitle,
           description: i18n.shared.torChoiceBuiltInDesc(appShortName),
           selected: _selectedMode == TorMode.builtIn,
-          radioLeading: true,
           onTap: () => _select(TorMode.builtIn),
         ),
         const SizedBox(height: 9),
@@ -219,7 +217,6 @@ class _TorSettingsFormState extends State<TorSettingsForm> {
           title: i18n.shared.torSettingsModeExternal,
           description: i18n.shared.torChoiceExternalDesc,
           selected: _selectedMode == TorMode.external,
-          radioLeading: true,
           onTap: () => _select(TorMode.external),
           expanded: _externalFields(i18n, isMobile),
         ),
@@ -228,7 +225,6 @@ class _TorSettingsFormState extends State<TorSettingsForm> {
           title: i18n.shared.torSettingsModeDisabled,
           description: i18n.shared.torChoiceNoTorDesc,
           selected: _selectedMode == TorMode.disabled,
-          radioLeading: true,
           onTap: () => _select(TorMode.disabled),
         ),
         const SizedBox(height: BrandSpacing.lg),
@@ -262,7 +258,7 @@ class _TorSettingsFormState extends State<TorSettingsForm> {
           }),
         ),
         if (isMobile)
-          _OrbotCheck(
+          OrbotCheck(
             value: _useOrbot,
             label: Platform.isIOS ? i18n.shared.torUseOrbotLabelIos : i18n.shared.torUseOrbotLabel,
             onChanged: (v) => setState(() {
@@ -285,9 +281,11 @@ class _TorSettingsFormState extends State<TorSettingsForm> {
               ),
             ),
             const SizedBox(width: BrandSpacing.md),
-            TorTestChip(
+            BrandButton.secondary(
               label: i18n.shared.torSettingsTestConnectionButton,
-              onTap: _isTestingConnection ? null : _testConnection,
+              dense: true,
+              expand: false,
+              onPressed: _isTestingConnection ? null : _testConnection,
             ),
           ],
         ),
@@ -369,11 +367,9 @@ class TorTestStatus extends StatelessWidget {
   }
 }
 
-/// Labeled inset field — a small-caps mono label above the value, per the
-/// design (not a Material floating-label box). The whole box is a tap target for
-/// the field, so a tap on the padding (not just the thin text line) still puts
-/// the caret in — otherwise, nested in a card's tap handler, it reads as unfocusable.
-class TorPortField extends StatefulWidget {
+/// External Tor's port. Shared by the settings Tor sheet and the desktop
+/// onboarding Tor step.
+class TorPortField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final bool enabled;
@@ -388,152 +384,14 @@ class TorPortField extends StatefulWidget {
   });
 
   @override
-  State<TorPortField> createState() => _TorPortFieldState();
-}
-
-class _TorPortFieldState extends State<TorPortField> {
-  final _focusNode = FocusNode();
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // The box's tap only puts the caret in the field, which is the control
-    // (named by the label) to assistive tech.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: widget.enabled ? _focusNode.requestFocus : null,
-      child: MouseRegion(
-        cursor: widget.enabled ? SystemMouseCursors.text : MouseCursor.defer,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 13),
-          decoration: BoxDecoration(
-            color: BrandColors.paper,
-            borderRadius: BorderRadius.circular(BrandRadii.tile),
-            border: Border.all(color: BrandColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Text(
-                  widget.label.toUpperCase(),
-                  style: TextStyle(
-                    fontFamily: 'Ubuntu Mono',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                    color: BrandColors.inkFaint,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Semantics(
-                label: widget.label,
-                child: TextField(
-                  controller: widget.controller,
-                  focusNode: _focusNode,
-                  enabled: widget.enabled,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: TextStyle(fontFamily: 'Ubuntu Mono', fontSize: 14, color: BrandColors.ink),
-                  cursorColor: BrandColors.primary,
-                  decoration: const InputDecoration.collapsed(hintText: '9050'),
-                  onChanged: (_) => widget.onChanged(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Small compact chip for the connection test action.
-class TorTestChip extends StatelessWidget {
-  final String label;
-  final VoidCallback? onTap;
-
-  const TorTestChip({super.key, required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
-      side: BorderSide(color: BrandColors.border),
-    );
-    return Semantics(
-      container: true,
-      button: true,
-      enabled: onTap != null,
-      child: Opacity(
-        opacity: onTap == null ? 0.5 : 1,
-        child: Material(
-          color: BrandColors.surfaceSunken,
-          shape: shape,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: shape,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: BrandColors.primaryDeep,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _OrbotCheck extends StatelessWidget {
-  final bool value;
-  final String label;
-  final ValueChanged<bool> onChanged;
-
-  const _OrbotCheck({required this.value, required this.label, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      checked: value,
-      child: InkWell(
-        onTap: () => onChanged(!value),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: BrandSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: value ? BrandColors.primary : BrandColors.card,
-                  borderRadius: BorderRadius.circular(6),
-                  border: value ? null : Border.all(color: BrandColors.inputBorder),
-                ),
-                child: value
-                    ? const Icon(Icons.check, size: 15, color: BrandColors.onPrimary)
-                    : null,
-              ),
-              const SizedBox(width: BrandSpacing.sm),
-              Expanded(child: Text(label, style: BrandText.caption)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => InsetField(
+    nested: true,
+    number: true,
+    label: label,
+    icon: HeadingIcons.port,
+    controller: controller,
+    hint: '9050',
+    enabled: enabled,
+    onChanged: (_) => onChanged(),
+  );
 }

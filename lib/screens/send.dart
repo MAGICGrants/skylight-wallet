@@ -12,6 +12,7 @@ import 'package:wallet_domain/wallet_domain.dart'
         parsePaymentUri,
         BroadcastFailure,
         BroadcastOutcome,
+        CryptoWallet,
         OpenAliasMode;
 import 'package:wallet_fiat/wallet_fiat.dart' show baseUnitsToFiatMinor;
 import 'package:wallet_infra/wallet_infra.dart' show RequestNotSentException;
@@ -99,6 +100,10 @@ class _SendScreenState extends State<SendScreen> {
   // The user turned OpenAlias lookups off (Settings), so say that rather than
   // "invalid".
   bool _openAliasOff = false;
+
+  /// OpenAlias is turned off in Settings, so To takes no name.
+  bool _openAliasUnavailable = false;
+  bool _isCurrent = false; // this route was on top at the last look
   bool _didInit = false; // one-time setup guard for didChangeDependencies
 
   // Caches the last OpenAlias resolution + dedupes concurrent lookups so
@@ -121,6 +126,11 @@ class _SendScreenState extends State<SendScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
+    // Each time this comes back on top: Settings opens over it on desktop.
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    if (isCurrent && !_isCurrent) unawaited(_loadOpenAliasMode());
+    _isCurrent = isCurrent;
+
     // Run once. didChangeDependencies fires on every AppWallet notify (via
     // context.watch), and re-adding listeners / re-resolving OpenAlias here
     // would loop the (slow, over-Tor) resolver forever.
@@ -137,6 +147,11 @@ class _SendScreenState extends State<SendScreen> {
     _amount.addListener(_onAmountChanged);
     // Validate any prefilled values (contact/QR args) so the button reflects them.
     _revalidate();
+  }
+
+  Future<void> _loadOpenAliasMode() async {
+    final off = await OpenAliasMode.load() == OpenAliasMode.disabled;
+    if (mounted && off != _openAliasUnavailable) setState(() => _openAliasUnavailable = off);
   }
 
   void _loadFormFromArgs() {
@@ -159,10 +174,21 @@ class _SendScreenState extends State<SendScreen> {
   void _pasteAddressFromClipboard() async {
     ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
 
-    if (data != null) {
-      _destinationAddressController.text = data.text ?? '';
-    }
+    if (data == null || !mounted) return;
+    final text = data.text ?? '';
+    _destinationAddressController.text = text;
+    // A pasted name is whole, so it is looked up now, before an amount is typed
+    // and not in the middle of typing it.
+    if (!domainRegex.hasMatch(text)) return;
+    final resolved = await _resolveDomain(text);
+    if (!mounted || resolved != null || _destinationAddressController.text != text) return;
+    setState(() => _destinationAddressError = _aliasError(AppLocalizations.of(context)!));
   }
+
+  /// Why a name led to no address.
+  String _aliasError(AppLocalizations i18n) => _openAliasOff
+      ? i18n.shared.sendOpenAliasDisabledError
+      : i18n.shared.sendOpenAliasResolveError;
 
   Future<void> _scanQrCode() async {
     final wallet = appWalletOf(context);
@@ -238,7 +264,7 @@ class _SendScreenState extends State<SendScreen> {
           ContactPickerEntry<Contact>(
             value: c,
             name: c.name,
-            addressShort: _shortenMiddle(c.addressFor('XMR') ?? '', head: 8, tail: 10),
+            addressShort: shortAddress(c.addressFor('XMR') ?? ''),
           ),
       ],
     );
@@ -531,7 +557,17 @@ class _SendScreenState extends State<SendScreen> {
           });
         }
       } else {
-        showBrandToast(context, i18n.shared.txBuildFailureMessage(error));
+        setState(() {
+          _isLoading = false;
+        });
+        await showTxBuildFailure(context, i18n.shared, error);
+        if (!mounted) return;
+        if (isAboutRefusedPayment(error)) {
+          // Read now, so the wallet builds again; the fee as well, which Max has
+          // from a build that stopped too.
+          _lastFeeFetchKey = '';
+          unawaited(_revalidate());
+        }
       }
     }
 
@@ -544,20 +580,24 @@ class _SendScreenState extends State<SendScreen> {
   /// The confirm sheet's fiat for [tx]'s amount: the figure the user typed,
   /// when they typed one and it is what [tx] sends; otherwise the coin amount
   /// at the current rate.
-  String? _confirmAmountFiat(AppPendingTx tx, FiatQuote? quote) {
+  BigInt? _confirmAmountFiat(AppPendingTx tx, FiatQuote? quote) {
     if (quote == null) return null;
     final typed =
         _amount.unit == AmountUnit.fiat && !_isSweepAll && tx.amountBaseUnits == _amount.baseUnits;
-    final minor =
-        (typed ? _amount.fiatMinorUnits : null) ??
-        baseUnitsToFiatMinor(
-          tx.amountBaseUnits,
-          quote.rate,
-          coinDecimals: _xmrDecimals,
-          fiatDecimals: quote.currency.decimals,
-        );
-    return formatFiat(minor.toDouble() / math.pow(10, quote.currency.decimals), quote.currency);
+    final minor = typed ? _amount.fiatMinorUnits : null;
+    return minor ?? _fiatOf(tx.amountBaseUnits, quote);
   }
+
+  /// [baseUnits] of XMR at [quote], in its minor unit.
+  BigInt _fiatOf(BigInt baseUnits, FiatQuote quote) => baseUnitsToFiatMinor(
+    baseUnits,
+    quote.rate,
+    coinDecimals: _xmrDecimals,
+    fiatDecimals: quote.currency.decimals,
+  );
+
+  static String _fiatText(BigInt minorUnits, FiatQuote quote) =>
+      formatFiat(minorUnits.toDouble() / math.pow(10, quote.currency.decimals), quote.currency);
 
   /// Opens the shared confirm-send bottom sheet, committing on confirm and,
   /// on success, routing to the wallet home with the success toast (matching
@@ -573,6 +613,11 @@ class _SendScreenState extends State<SendScreen> {
     final i18n = AppLocalizations.of(context)!;
     final quote = Provider.of<FiatRateModel>(context, listen: false).quoteFor('XMR');
     final feeFiat = quote != null ? tx.fee * quote.rate : null;
+    final amountText = formatExactAmount(tx.amountBaseUnits, _xmrDecimals, symbol: 'XMR');
+    // What leaves the wallet, added up in base units. In fiat it is the sum of
+    // the two figures above it, each rounded as it is shown.
+    final total = tx.amountBaseUnits + tx.feeBaseUnits;
+    final amountFiat = _confirmAmountFiat(tx, quote);
 
     // Monero fee is same-currency, so compare directly. Warn when it's ≥10% of
     // the amount (mirrors Spice's confirm-send high-fee guard).
@@ -589,16 +634,21 @@ class _SendScreenState extends State<SendScreen> {
         description: i18n.shared.confirmSendDescription,
         amount: i18n.shared.amount,
         networkFee: i18n.shared.networkFee,
+        total: i18n.shared.confirmSendTotal,
         address: i18n.shared.address,
-        send: i18n.shared.sendSendButton,
+        send: i18n.shared.confirmSendButton(amountText),
         cancel: i18n.shared.cancel,
       ),
       coinSymbol: 'XMR',
       // Every digit, straight from base units: the confirm sheet never rounds.
-      amountText: formatExactAmount(tx.amountBaseUnits, _xmrDecimals, symbol: 'XMR'),
-      amountFiat: _confirmAmountFiat(tx, quote),
+      amountText: amountText,
+      amountFiat: amountFiat != null ? _fiatText(amountFiat, quote!) : null,
       feeText: formatExactAmount(tx.feeBaseUnits, _xmrDecimals, symbol: 'XMR'),
       feeFiat: feeFiat != null ? formatFiat(feeFiat, quote!.currency) : null,
+      totalText: formatExactAmount(total, _xmrDecimals, symbol: 'XMR'),
+      totalFiat: amountFiat != null
+          ? _fiatText(amountFiat + _fiatOf(tx.feeBaseUnits, quote!), quote)
+          : null,
       address: destinationAddress,
       openAlias: destinationOpenAlias,
       openAliasName: destinationOpenAliasName,
@@ -610,12 +660,17 @@ class _SendScreenState extends State<SendScreen> {
           : null,
       highFeeToken: _highFeeToken,
       highFeePercent: showHighFeeWarning ? '${(feeRatio * 100).round()}%' : null,
-      onConfirm: () => _commitTx(
-        tx,
-        destinationAddress,
-        onUnresolved: () => unresolved = true,
-        onConnectionFailed: () => connectionFailed = true,
-      ),
+      onConfirm: () {
+        // The form too, until the sheet has said how it ended: were the sheet
+        // to go meanwhile, its Send must not be there for a second payment.
+        if (mounted) setState(() => _isLoading = true);
+        return _commitTx(
+          tx,
+          destinationAddress,
+          onUnresolved: () => unresolved = true,
+          onConnectionFailed: () => connectionFailed = true,
+        );
+      },
     );
 
     // Nothing sent: toast already shown, stay on the form.
@@ -757,9 +812,9 @@ class _SendScreenState extends State<SendScreen> {
   }
 
   Future<void> _onAddressChanged() async {
-    // Anything but the contact's own address in the field (Paste on desktop,
-    // where the pill stays beside the contact card) ends the contact: the card
-    // turns back into the address field, and no name reaches the confirm sheet.
+    // Anything but the contact's own address in the field ends the contact,
+    // however it got there: no name may reach the confirm sheet over an address
+    // that is not theirs.
     final contact = _selectedContact;
     if (contact != null && !contact.ownsAddress('XMR', _destinationAddressController.text)) {
       setState(() => _selectedContact = null);
@@ -812,65 +867,97 @@ class _SendScreenState extends State<SendScreen> {
     if (isDesktop) {
       return DesktopShell(
         active: DesktopNav.home,
-        child: _desktopBody(context, i18n, quote, available),
+        child: _desktopBody(context, i18n, wallet, xmr, quote, available),
       );
     }
 
     return SendView(
-      labels: SendLabels(
-        title: i18n.shared.sendTitle,
-        toLabel: i18n.shared.sendToLabel,
-        amount: i18n.shared.amount,
-        priorityHeading: i18n.shared.sendPriorityHeading,
-        networkFee: i18n.shared.sendNetworkFee,
-        sendButton: i18n.shared.sendSendButton,
-        cancel: i18n.shared.cancel,
-        pasteButton: i18n.shared.sendPasteButton,
-        scanButton: i18n.shared.sendScanButton,
-        contactsButton: i18n.shared.sendContactsButton,
-        maxButton: i18n.shared.sendMaxButton,
-        addressHint: i18n.shared.address,
-        priorityLabels: [
-          i18n.shared.sendPriorityLow,
-          i18n.shared.sendPriorityNormal,
-          i18n.shared.sendPriorityHigh,
-        ],
-        switchUnit: i18n.shared.sendSwitchUnit,
-      ),
+      labels: _labels(i18n),
       onBack: () => Navigator.of(context).pop(),
-      addressController: _destinationAddressController,
-      addressError: _destinationAddressError,
-      openAliasResolving: _openAliasResolving > 0,
-      onPaste: _pasteAddressFromClipboard,
-      onScan: _scanQrCode,
-      onPickContact: _showContactPicker,
-      contactName: _selectedContact?.name,
-      contactAddressShort: _selectedContact != null
-          ? _shortenMiddle(_destinationAddressController.text, head: 8, tail: 10)
-          : null,
-      onClearContact: _clearSelectedContact,
-      amount: _amount,
-      amountError: _amountError,
-      onMax: _setBalanceAsSendAmount,
-      availableText: '$available ${i18n.shared.sendAvailableSuffix}',
-      availableLeading: xmr != null
-          ? CoinMark(coinSymbol: xmr.coinSymbol, iconAsset: xmr.iconAsset, size: 16)
-          : const SizedBox(width: 16, height: 16),
-      onAvailableTap: _setBalanceAsSendAmount,
-      selectedPriority: _selectedPriority,
-      onSelectPriority: _setPriority,
-      feeValue: _feeValue(quote),
+      toCard: _toCard(i18n, wallet, xmr),
+      amountCard: _amountCard(
+        i18n,
+        available,
+        leading: xmr != null
+            ? CoinMark(coinSymbol: xmr.coinSymbol, iconAsset: xmr.iconAsset, size: 16)
+            : const SizedBox(width: 16, height: 16),
+      ),
+      priorityCard: _priorityCard(i18n, quote),
       onCancel: () => Navigator.pop(context),
       onSend: (_formValid && _openAliasResolving == 0 && !_isLoading) ? _send : null,
       sendLoading: _isLoading,
     );
   }
 
+  SendLabels _labels(AppLocalizations i18n) => SendLabels(
+    title: i18n.shared.sendTitle,
+    toLabel: i18n.shared.sendToLabel,
+    amount: i18n.shared.amount,
+    priorityHeading: i18n.shared.sendPriorityHeading,
+    networkFee: i18n.shared.sendNetworkFee,
+    sendButton: i18n.shared.sendSendButton,
+    cancel: i18n.shared.cancel,
+    pasteButton: i18n.shared.sendPasteButton,
+    scanButton: i18n.shared.sendScanButton,
+    contactsButton: i18n.shared.sendContactsButton,
+    maxButton: i18n.shared.sendMaxButton,
+    addressHint: _openAliasUnavailable ? null : i18n.shared.sendToHint,
+    priorityLabels: [
+      i18n.shared.sendPriorityLow,
+      i18n.shared.sendPriorityNormal,
+      i18n.shared.sendPriorityHigh,
+    ],
+    switchUnit: i18n.shared.sendSwitchUnit,
+  );
+
+  // The three cards, the same on the phone and on desktop.
+
+  Widget _toCard(AppLocalizations i18n, AppWallet wallet, CryptoWallet? xmr) => SendToCard(
+    labels: _labels(i18n),
+    controller: _destinationAddressController,
+    isAddress: wallet.isAddressValid,
+    // Only a name that was looked up and found stands for its address.
+    openAlias: _resolveCacheOutput == null || _openAliasUnavailable ? null : _resolveCacheInput,
+    resolving: _openAliasResolving > 0,
+    coinSymbol: 'XMR',
+    iconAsset: xmr?.iconAsset ?? '',
+    contactName: _selectedContact?.name,
+    error: _destinationAddressError,
+    onPaste: _pasteAddressFromClipboard,
+    onScan: isDesktop ? null : _scanQrCode,
+    onPickContact: _showContactPicker,
+    onClear: _clearSelectedContact,
+    wide: isDesktop,
+  );
+
+  Widget _amountCard(AppLocalizations i18n, String available, {Widget? leading}) => SendAmountCard(
+    label: i18n.shared.amount,
+    amount: _amount,
+    maxLabel: i18n.shared.sendMaxButton,
+    switchUnitLabel: i18n.shared.sendSwitchUnit,
+    onMax: _setBalanceAsSendAmount,
+    error: _amountError,
+    availableText: '$available ${i18n.shared.sendAvailableSuffix}',
+    availableLeading: leading,
+    onAvailableTap: _setBalanceAsSendAmount,
+    wide: isDesktop,
+  );
+
+  Widget _priorityCard(AppLocalizations i18n, FiatQuote? quote) => SendPriorityCard(
+    labels: _labels(i18n),
+    selected: _selectedPriority,
+    onSelect: _setPriority,
+    feeValue: _feeValue(quote),
+    wide: isDesktop,
+  );
+
   // ----- Desktop two-column form (Monero-only: no from-card / asset picker) -----
 
   Widget _desktopBody(
     BuildContext context,
     AppLocalizations i18n,
+    AppWallet wallet,
+    CryptoWallet? xmr,
     FiatQuote? quote,
     String available,
   ) {
@@ -889,7 +976,7 @@ class _SendScreenState extends State<SendScreen> {
           child: Text(i18n.shared.sendTitle, style: desktopTitleStyle),
         ),
         const SizedBox(height: 24),
-        _sendForm(context, i18n, quote, available, canSend),
+        _sendForm(context, i18n, wallet, xmr, quote, available, canSend),
       ],
     );
   }
@@ -897,6 +984,8 @@ class _SendScreenState extends State<SendScreen> {
   Widget _sendForm(
     BuildContext context,
     AppLocalizations i18n,
+    AppWallet wallet,
+    CryptoWallet? xmr,
     FiatQuote? quote,
     String available,
     bool canSend,
@@ -904,51 +993,16 @@ class _SendScreenState extends State<SendScreen> {
     final formColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _dField(i18n.shared.sendToLabel, _dToCard(i18n)),
-        if (_destinationAddressError.isNotEmpty) _dError(_destinationAddressError),
+        _toCard(i18n, wallet, xmr),
         const SizedBox(height: 16),
-        _dField(i18n.shared.amount, _dAmountCard(i18n, available)),
-        if (_amountError.isNotEmpty) _dError(_amountError),
+        _amountCard(i18n, available),
       ],
     );
     final sideColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _dField(
-          i18n.shared.sendPriorityHeading,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              BrandSegmented(
-                labels: [
-                  i18n.shared.sendPriorityLow,
-                  i18n.shared.sendPriorityNormal,
-                  i18n.shared.sendPriorityHigh,
-                ],
-                selectedIndex: _selectedPriority,
-                onSelect: _setPriority,
-              ),
-              const SizedBox(height: 12),
-              MergeSemantics(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      i18n.shared.sendNetworkFee,
-                      style: TextStyle(
-                        fontFamily: 'Ubuntu',
-                        fontSize: 12.5,
-                        color: BrandColors.inkMuted,
-                      ),
-                    ),
-                    _feeValue(quote),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
+        _priorityCard(i18n, quote),
+        const SizedBox(height: 32),
         BrandButton(
           label: i18n.shared.sendSendButton,
           loading: _isLoading,
@@ -960,7 +1014,7 @@ class _SendScreenState extends State<SendScreen> {
         Text(
           i18n.sendIrreversibleNote,
           style: TextStyle(
-            fontFamily: 'Ubuntu',
+            fontFamily: BrandFonts.text,
             fontSize: 12,
             height: 1.6,
             color: BrandColors.inkMuted,
@@ -992,183 +1046,6 @@ class _SendScreenState extends State<SendScreen> {
     );
   }
 
-  Widget _dField(String caption, Widget child) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        // Read as written: shown upper-cased, a short word ("To") can be spelled
-        // out letter by letter.
-        child: Semantics(
-          label: caption,
-          child: ExcludeSemantics(child: Text(caption.toUpperCase(), style: BrandText.section)),
-        ),
-      ),
-      const SizedBox(height: 8),
-      child,
-    ],
-  );
-
-  Widget _dError(String text) => Padding(
-    padding: const EdgeInsets.only(top: 8, left: 2),
-    child: Semantics(
-      container: true,
-      liveRegion: true,
-      child: Text(text, style: BrandText.caption.copyWith(color: BrandColors.error)),
-    ),
-  );
-
-  Widget _dCard({required Widget child}) => Container(
-    decoration: BoxDecoration(
-      color: BrandColors.card,
-      border: Border.all(color: BrandColors.border),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-    child: child,
-  );
-
-  Widget _dToCard(AppLocalizations i18n) {
-    final contact = _selectedContact;
-    return _dCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (contact != null)
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        contact.name,
-                        style: TextStyle(
-                          fontFamily: 'Ubuntu',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: BrandColors.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Semantics(
-                        label: spokenShortAddress(
-                          i18n,
-                          _destinationAddressController.text,
-                          head: 10,
-                          tail: 12,
-                        ),
-                        excludeSemantics: true,
-                        child: Text(
-                          _shortenMiddle(_destinationAddressController.text, head: 10, tail: 12),
-                          style: TextStyle(
-                            fontFamily: 'Ubuntu Mono',
-                            fontSize: 12,
-                            color: BrandColors.inkMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.close,
-                    size: 18,
-                    color: BrandColors.inkMuted,
-                    semanticLabel: i18n.shared.a11yClear,
-                  ),
-                  onPressed: _clearSelectedContact,
-                ),
-              ],
-            )
-          else
-            Semantics(
-              label: i18n.shared.sendToLabel,
-              child: TextField(
-                controller: _destinationAddressController,
-                minLines: 1,
-                maxLines: 2,
-                style: TextStyle(
-                  fontFamily: 'Ubuntu Mono',
-                  fontSize: 13.5,
-                  height: 1.6,
-                  color: BrandColors.ink,
-                ),
-                decoration: InputDecoration.collapsed(
-                  hintText: i18n.shared.address,
-                  hintStyle: TextStyle(
-                    fontFamily: 'Ubuntu Mono',
-                    fontSize: 13.5,
-                    height: 1.6,
-                    color: BrandColors.inkFaint,
-                  ),
-                ),
-              ),
-            ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              _dPill(Icons.content_paste, i18n.shared.sendPasteButton, _pasteAddressFromClipboard),
-              const SizedBox(width: 8),
-              _dPill(Icons.people_outline, i18n.shared.sendContactsButton, _showContactPicker),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _dAmountCard(AppLocalizations i18n, String available) {
-    return _dCard(
-      child: ListenableBuilder(
-        listenable: _amount,
-        builder: (_, _) => SendAmountCard(
-          amount: _amount,
-          maxLabel: i18n.shared.sendMaxButton,
-          switchUnitLabel: i18n.shared.sendSwitchUnit,
-          onMax: _setBalanceAsSendAmount,
-          availableText: '$available ${i18n.shared.sendAvailableSuffix}',
-          onAvailableTap: _setBalanceAsSendAmount,
-        ),
-      ),
-    );
-  }
-
-  Widget _dPill(IconData icon, String label, VoidCallback onTap) => Semantics(
-    container: true,
-    button: true,
-    child: Material(
-      color: BrandColors.surfaceSunken,
-      borderRadius: BorderRadius.circular(11),
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(11),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: BrandColors.primaryDeep),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: TextStyle(
-                  fontFamily: 'Ubuntu',
-                  fontSize: 12.5,
-                  height: 1,
-                  fontWeight: FontWeight.w500,
-                  color: BrandColors.primaryDeep,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-
   Widget _feeValue(FiatQuote? quote) {
     final fee = (_fees != null && _fees!.length > _selectedPriority)
         ? _fees![_selectedPriority]
@@ -1185,10 +1062,7 @@ class _SendScreenState extends State<SendScreen> {
       );
     }
     if (fee == null) {
-      return Text(
-        '—',
-        style: TextStyle(fontFamily: 'Ubuntu Mono', fontSize: 12, color: BrandColors.inkMuted),
-      );
+      return Text('—', style: BrandText.caption);
     }
     final feeXmr = doubleAmountFromInt(fee.piconero);
     final fiat = quote != null ? formatFiat(feeXmr * quote.rate, quote.currency) : null;
@@ -1196,10 +1070,10 @@ class _SendScreenState extends State<SendScreen> {
     // An estimate keeps its "~" and 5 decimals; the fee of a transaction
     // already built (a Max send) is exact, so it shows every digit.
     final feeText = fee.isEstimate
-        ? '~${feeXmr.toStringAsFixed(5)}'
+        ? '~${userNumber(feeXmr.toStringAsFixed(5))}'
         : formatExactAmount(BigInt.from(fee.piconero), _xmrDecimals);
     final feeSpoken = fee.isEstimate
-        ? feeXmr.toStringAsFixed(5)
+        ? userNumber(feeXmr.toStringAsFixed(5))
         : formatExactAmount(BigInt.from(fee.piconero), _xmrDecimals);
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -1215,7 +1089,7 @@ class _SendScreenState extends State<SendScreen> {
           '$feeText$feeFiat',
           // Spoken without the "~" and "·" marks.
           semanticsLabel: '$feeSpoken XMR${fiat != null ? ', $fiat' : ''}',
-          style: TextStyle(fontFamily: 'Ubuntu Mono', fontSize: 12, color: BrandColors.inkMuted),
+          style: TextStyle(fontFamily: BrandFonts.mono, fontSize: 12, color: BrandColors.inkMuted),
         ),
       ],
     );
@@ -1225,10 +1099,3 @@ class _SendScreenState extends State<SendScreen> {
 /// Monero's decimal places. Matches the adapter's own constant; kept local so
 /// this file does not reach into the adapter's privates.
 const _xmrDecimals = 12;
-
-/// `abcd…wxyz`: keeps [head] leading and [tail] trailing chars of a long
-/// address, eliding the middle. Returns the string unchanged when short.
-String _shortenMiddle(String value, {required int head, required int tail}) {
-  if (value.length <= head + tail + 1) return value;
-  return '${value.substring(0, head)}…${value.substring(value.length - tail)}';
-}

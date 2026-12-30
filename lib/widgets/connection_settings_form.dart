@@ -7,6 +7,7 @@ import 'package:skylight_wallet/util/logging.dart';
 
 import 'package:skylight_wallet/l10n/app_localizations.dart';
 import 'package:skylight_wallet/l10n/shared_strings.dart';
+import 'package:skylight_wallet/models/wallet_types.dart' show LWSConnectionDetails;
 import 'package:skylight_wallet/wallet_core_glue.dart';
 import 'package:skylight_wallet/services/tor_service.dart';
 import 'package:skylight_wallet/widgets/ui/ui.dart';
@@ -47,6 +48,10 @@ class ConnectionSettingsForm extends StatefulWidget {
   /// In a settings sheet: a Cancel beside Save, as on the other settings sheets.
   final VoidCallback? onCancel;
 
+  /// The phone's setup step: this scrolls with the form, with the margins of the
+  /// other steps, and Save stays at the bottom of the screen.
+  final Widget? header;
+
   const ConnectionSettingsForm({
     super.key,
     required this.saveButtonLabel,
@@ -56,6 +61,7 @@ class ConnectionSettingsForm extends StatefulWidget {
     this.embedded = false,
     this.controller,
     this.onCancel,
+    this.header,
   });
 
   @override
@@ -102,7 +108,7 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
     final conn = await wallet.getPersistedConnection();
     if (!mounted) return;
 
-    final useTor = conn.useTor && TorSettingsService.sharedInstance.torMode != TorMode.disabled;
+    final useTor = _startsWithTor(conn);
     final type = connectionTypeOptions.contains(conn.connectionType) ? conn.connectionType : 'lws';
     setState(() {
       _addressController.text = conn.address;
@@ -112,9 +118,19 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
       _connectionType = type;
     });
 
-    if (conn.useTor && TorSettingsService.sharedInstance.torMode == TorMode.builtIn) {
-      _pollTorStatus();
-    }
+    _watchTorStart();
+  }
+
+  /// "Use Tor" as saved, or on for a server not set up yet when Tor is.
+  bool _startsWithTor(LWSConnectionDetails saved) => startsWithTor(
+    savedAddress: saved.address,
+    savedUseTor: saved.useTor,
+    torMode: TorSettingsService.sharedInstance.torMode,
+  );
+
+  /// Follows the built-in Tor while it starts, for a connection that uses it.
+  void _watchTorStart() {
+    if (_useTor && TorSettingsService.sharedInstance.torMode == TorMode.builtIn) _pollTorStatus();
   }
 
   Future<void> _scanQrCode() async {
@@ -223,7 +239,7 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
     // The user may have tapped another type while this was in flight.
     if (!mounted || _connectionType != type) return;
 
-    final useTor = conn.useTor && TorSettingsService.sharedInstance.torMode != TorMode.disabled;
+    final useTor = _startsWithTor(conn);
     setState(() {
       _addressController.text = conn.address;
       _customProxyPortController.text = conn.proxyPort;
@@ -233,6 +249,7 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
       _connectionSuccess = false;
       _errorMessage = null;
     });
+    _watchTorStart();
   }
 
   String _connectionTypeLabel(AppLocalizations i18n, String type) {
@@ -414,7 +431,8 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
       });
     }
 
-    return ConnectionFormView(
+    final header = widget.header;
+    final form = ConnectionFormView(
       labels: ConnectionFormLabels(
         proxyPortLabel: i18n.lwsSetupProxyPortLabel,
         proxyPortHint: i18n.lwsSetupProxyPortHint,
@@ -459,9 +477,27 @@ class _ConnectionSettingsFormState extends State<ConnectionSettingsForm> {
       saveButtonLabel: widget.saveButtonLabel,
       canSave: canSave,
       onSave: _saveConnection,
-      showSave: !widget.embedded,
+      showSave: !widget.embedded && header == null,
       cancelLabel: widget.onCancel == null ? null : i18n.shared.cancel,
       onCancel: widget.onCancel,
+    );
+    if (header == null) return form;
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(BrandSpacing.xl, 0, BrandSpacing.xl, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, form]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BrandSpacing.xl, vertical: 8),
+          child: BrandButton(
+            label: widget.saveButtonLabel,
+            onPressed: canSave ? _saveConnection : null,
+          ),
+        ),
+      ],
     );
   }
 }

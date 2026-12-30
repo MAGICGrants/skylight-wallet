@@ -16,11 +16,11 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.3.0+422
+version: 3.0.0+423
 
 environment:
-  sdk: 3.13.7
-  flutter: 3.47.9
+  sdk: 3.14.3
+  flutter: 3.50.3
 
 flutter_launcher_icons:
   android: true
@@ -49,70 +49,70 @@ dependencies:
   tor_ffi_plugin:
     git:
       url: https://github.com/MAGICGrants/tor
-      ref: 609b2ddf794694fefd88306ee3a9329190d4499f
+      ref: 4375470ef14dc31f6572a76eda057e62915f9c6a
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-
-  monero:
-    git:
-      url: https://github.com/magicgrants/monero_c
-      ref: 97e2331a7eed215cea62017a2b686eab092a401e
-      path: impls/monero.dart
 
   # wallet-core packages; SHA-pinned for release, redirected to the local sibling
   # clone by the gitignored pubspec_overrides.yaml for dev.
   wallet_infra:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_infra
   wallet_domain:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_domain
   wallet_monero:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_monero
+  # The Monero backend in Rust on monero-oxide, in place of monero_c.
+  wallet_monero_oxide:
+    git:
+      url: https://github.com/MAGICGrants/wallet-core
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
+      path: packages/wallet_monero_oxide
   wallet_openalias:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_openalias
   # FHSE: security keys guarding the wallet password.
   wallet_fhse:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_fhse
   # Metadata backup: payment destinations, tx keys and the address book.
   wallet_backup:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_backup
   wallet_backup_platform:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_backup_platform
   wallet_background:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_background
   wallet_fiat:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_fiat
   wallet_ui:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: 65eaa861a4c0a9060995044813baf6c420ae40f1
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_ui
 
   bip39:
@@ -120,35 +120,28 @@ dependencies:
       url: https://github.com/cypherstack/stack-bip39
       ref: 0cd6d54e2860bea68fc50c801cb9db2a760192fb
   path: 1.9.1
-  provider: 6.1.5+1
-  path_provider: 2.1.5
+  provider: 6.1.6
+  path_provider: 2.1.6
   qr_flutter: 4.1.0
-  share_plus: 11.1.0
+  share_plus: 12.0.2
   intl: 0.20.3
-  shared_preferences: 2.5.3
-  http: 1.6.0
-  workmanager: 0.9.0+3
-  flutter_foreground_task: 8.17.0
-  flutter_local_notifications: 19.5.0
-  screen_brightness: 2.1.7
-  flutter_zxing: 2.3.0
-  camera: 0.12.0
-  flutter_svg: 2.2.3
+  shared_preferences: 2.5.6
+  http: 1.7.0
+  workmanager: 0.10.10
+  flutter_foreground_task: 11.0.3
+  flutter_local_notifications: 22.3.3
+  flutter_zxing: 4.2.0
+  camera: 0.12.2
+  flutter_svg: 2.5.1
   flutter_secure_storage: 9.2.4
-  local_auth: 2.3.0
-  flutter_launcher_icons: 0.14.4
-  polyseed: 0.0.7
+  local_auth: 3.0.3
   bip32: 2.0.0
-  package_info_plus: 8.3.0
-
-dependency_overrides:
-  hashlib: 1.19.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  # integration_test/native_tls_test.dart: TLS against the shipped native
-  # library, on a device or desktop.
+  # integration_test/ca_bundle_test.dart: the CA bundle and the Monero
+  # library's TLS, inside the app on a device or desktop.
   integration_test:
     sdk: flutter
 
@@ -157,7 +150,11 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: 5.0.0
+  flutter_lints: 6.0.0
+
+  # `dart run flutter_launcher_icons`, after changing the icon (its settings
+  # are above). Not part of the app.
+  flutter_launcher_icons: 0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -179,13 +176,15 @@ flutter:
     - assets/logo_nobg.svg
 
   fonts:
-    - family: Ubuntu
+    # Text: SIL Open Font License (fonts/OFL.txt). Amounts, addresses and keys:
+    # Ubuntu Font Licence (fonts/UFL.txt). wallet_ui's BrandFonts names both.
+    - family: Atkinson Hyperlegible Next
       fonts:
-        - asset: fonts/Ubuntu-Regular.ttf
+        - asset: fonts/AtkinsonHyperlegibleNext-Regular.ttf
           weight: 400
-        - asset: fonts/Ubuntu-Medium.ttf
+        - asset: fonts/AtkinsonHyperlegibleNext-Medium.ttf
           weight: 500
-        - asset: fonts/Ubuntu-Bold.ttf
+        - asset: fonts/AtkinsonHyperlegibleNext-Bold.ttf
           weight: 700
     - family: Ubuntu Mono
       fonts:

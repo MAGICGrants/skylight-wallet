@@ -10,7 +10,6 @@ import 'package:skylight_wallet/l10n/app_localizations.dart';
 import 'package:skylight_wallet/l10n/shared_strings.dart';
 import 'package:skylight_wallet/models/fiat_rate_model.dart';
 import 'package:skylight_wallet/screens/desktop/home_shell.dart';
-import 'package:skylight_wallet/util/formatting.dart';
 import 'package:skylight_wallet/util/platform.dart';
 import 'package:skylight_wallet/wallet_core_glue.dart';
 import 'package:skylight_wallet/widgets/ui/ui.dart';
@@ -253,7 +252,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       if (_open == _Filter.type)
         _FilterPanel(
-          header: i18n.shared.historyFilterType,
           options: typeOptions,
           isSelected: (v) => !_typesHidden.contains(int.parse(v)),
           gutter: gutter,
@@ -337,6 +335,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   Builder(
                     builder: (anchor) => BrandButton.secondary(
+                      toolbar: true,
                       label: i18n.shared.historyExportCsv,
                       icon: Icons.file_download_outlined,
                       expand: false,
@@ -442,35 +441,30 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = withDayHeaders(entries, (tx) => tx.timestamp);
-
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
-      itemCount: rows.length,
-      itemBuilder: (context, index) {
-        final row = rows[index];
-        if (row is String) {
-          return Padding(
-            padding: EdgeInsets.only(top: index == 0 ? 0 : 18, bottom: 4),
-            child: SectionHeader(label: row, padding: EdgeInsets.zero),
-          );
-        }
-        final tx = row as TxDetails;
-        final next = index + 1 < rows.length ? rows[index + 1] : null;
-        // No coin icon, as on the home screen: Skylight is single-coin.
-        return TxActivityRow(
-          tx: tx,
-          asset: asset,
-          showCoinIcon: false,
-          labels: TxActivityLabels(
-            received: i18n.shared.coinHomeReceived,
-            sent: i18n.shared.coinHomeSent,
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
+          sliver: SliverTxTimeline<TxDetails>(
+            rows: txTimelineRows(entries, (tx) => tx.timestamp),
+            // No coin icon, as on the home screen: Skylight is single-coin.
+            coinIcons: false,
+            itemBuilder: (context, row) => TxActivityRow(
+              tx: row.item,
+              asset: asset,
+              showCoinIcon: false,
+              showDay: row.startsDay,
+              showMonth: row.startsMonth,
+              labels: TxActivityLabels(
+                received: i18n.shared.coinHomeReceived,
+                sent: i18n.shared.coinHomeSent,
+              ),
+              fiatRate: fiatRate,
+              onTap: () => onTapTx(row.item),
+            ),
           ),
-          fiatRate: fiatRate,
-          showDivider: next is TxDetails,
-          onTap: () => onTapTx(tx),
-        );
-      },
+        ),
+      ],
     );
   }
 }
@@ -522,19 +516,26 @@ class _AddressPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-              child: SectionHeader(label: i18n.historyFilterAddress, padding: EdgeInsets.zero),
+            FilterPanelBody(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionHeader(
+                      label: i18n.historyFilterAddress,
+                      icon: HeadingIcons.wallet,
+                      padding: const EdgeInsets.only(bottom: 6),
+                    ),
+                    Text(i18n.shared.historyFilterAddressHint, style: BrandText.caption),
+                    const SizedBox(height: 10),
+                    address == null ? _empty(i18n) : _filled(i18n),
+                    const SizedBox(height: 14),
+                    picker,
+                  ],
+                ),
+              ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: Text(i18n.historyFilterAddressHint, style: BrandText.caption),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: address == null ? _empty(i18n) : _filled(i18n),
-            ),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: picker),
             _PanelFooter(onReset: onClear, onDone: onDone),
           ],
         ),
@@ -552,45 +553,42 @@ class _AddressPanel extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: BrandColors.surfaceTinted, shape: BoxShape.circle),
-              child: Icon(
-                Icons.account_balance_wallet_outlined,
-                size: 15,
-                color: BrandColors.inkFaint,
-              ),
+        EmptyAddressRow(
+          mark: Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: BrandColors.surfaceTinted, shape: BoxShape.circle),
+            child: Icon(
+              Icons.account_balance_wallet_outlined,
+              size: 15,
+              color: BrandColors.inkFaint,
             ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                i18n.historyFilterAddressAny,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: BrandColors.inkFaint,
-                ),
-              ),
+          ),
+          label: Text(
+            i18n.historyFilterAddressAny,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: BrandColors.inkFaint,
             ),
+          ),
+          buttons: [
             MiniActionButton(
               bordered: true,
+              padding: 9,
               icon: Icons.content_paste_outlined,
               label: i18n.shared.sendPasteButton,
               onTap: onPaste,
             ),
-            if (Platform.isAndroid || Platform.isIOS) ...[
-              const SizedBox(width: 7),
+            if (Platform.isAndroid || Platform.isIOS)
               MiniActionButton(
                 bordered: true,
+                padding: 9,
                 icon: Icons.qr_code_scanner,
                 label: i18n.shared.sendScanButton,
                 onTap: onScan,
               ),
-            ],
           ],
         ),
         if (invalid) ...[
@@ -628,16 +626,13 @@ class _AddressPanel extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Semantics(
-                label: spokenShortAddress(i18n, address!, head: 9, tail: 9),
-                excludeSemantics: true,
-                child: Text(
-                  shortenMiddle(address!, head: 9, tail: 9),
-                  style: TextStyle(
-                    fontFamily: 'Ubuntu Mono',
-                    fontSize: 11,
-                    color: BrandColors.inkMuted,
-                  ),
+              Text(
+                shortAddress(address!),
+                semanticsLabel: shortAddressSpoken(address!, i18n.shared.a11yAddressEnds),
+                style: TextStyle(
+                  fontFamily: BrandFonts.mono,
+                  fontSize: 11,
+                  color: BrandColors.inkMuted,
                 ),
               ),
             ],
@@ -766,12 +761,7 @@ class _FilterPill extends StatelessWidget {
                 ),
                 child: Text(
                   '$count',
-                  style: TextStyle(
-                    fontFamily: 'Ubuntu Mono',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                  ),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: fg),
                 ),
               ),
             ],
@@ -791,7 +781,6 @@ class _FilterPill extends StatelessWidget {
 /// The inline multi-select dropdown for one filter: a card of checkbox rows
 /// (icon, name, count) with a Reset / Done footer.
 class _FilterPanel extends StatelessWidget {
-  final String header;
   final List<_Option> options;
   final bool Function(String value) isSelected;
   final double gutter;
@@ -800,7 +789,6 @@ class _FilterPanel extends StatelessWidget {
   final VoidCallback onDone;
 
   const _FilterPanel({
-    required this.header,
     required this.options,
     required this.isSelected,
     required this.gutter,
@@ -821,17 +809,15 @@ class _FilterPanel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-              child: SectionHeader(label: header, padding: EdgeInsets.zero),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  for (var i = 0; i < options.length; i++)
-                    _row(options[i], last: i == options.length - 1),
-                ],
+            FilterPanelBody(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < options.length; i++)
+                      _row(options[i], first: i == 0, last: i == options.length - 1),
+                  ],
+                ),
               ),
             ),
             _PanelFooter(onReset: onReset, onDone: onDone),
@@ -841,7 +827,7 @@ class _FilterPanel extends StatelessWidget {
     );
   }
 
-  Widget _row(_Option opt, {required bool last}) {
+  Widget _row(_Option opt, {required bool first, required bool last}) {
     final selected = isSelected(opt.value);
     return Tappable(
       behavior: HitTestBehavior.opaque,
@@ -853,7 +839,8 @@ class _FilterPanel extends StatelessWidget {
             : BoxDecoration(
                 border: Border(bottom: BorderSide(color: BrandColors.surfaceTinted)),
               ),
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        // 14 around each line, a little less at the panel's own edges.
+        padding: EdgeInsets.only(top: first ? 10 : 14, bottom: last ? 10 : 14),
         child: Row(
           children: [
             _Check(selected: selected),
@@ -869,14 +856,7 @@ class _FilterPanel extends StatelessWidget {
                 ),
               ),
             ),
-            Text(
-              '${opt.count}',
-              style: TextStyle(
-                fontFamily: 'Ubuntu Mono',
-                fontSize: 12,
-                color: BrandColors.inkMuted,
-              ),
-            ),
+            Text('${opt.count}', style: BrandText.caption),
           ],
         ),
       ),

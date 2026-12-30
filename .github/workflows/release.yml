@@ -22,6 +22,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
+      # lib/app_version.dart is what the app shows. The step that bumps
+      # pubspec.yaml below changes it too.
+      - name: Check that lib/app_version.dart matches pubspec.yaml
+        run: |
+          SHOWN="$(sed -n "s/^const appVersion = '\(.*\)';/\1/p" lib/app_version.dart)+$(sed -n "s/^const appBuildNumber = '\(.*\)';/\1/p" lib/app_version.dart)"
+          PUBSPEC=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+          echo "app_version.dart: $SHOWN / pubspec: $PUBSPEC"
+          if [ "$SHOWN" != "$PUBSPEC" ]; then
+            echo "::error::lib/app_version.dart ($SHOWN) does not match pubspec.yaml ($PUBSPEC)"
+            exit 1
+          fi
+
       - name: Check if pubspec version matches tag
         id: check
         run: |
@@ -53,6 +65,8 @@ jobs:
 
           echo "Updating pubspec.yaml to version ${NEW_FULL_VERSION}"
           sed -i "s/^version:.*$/version: ${NEW_FULL_VERSION}/" pubspec.yaml
+          sed -i -e "s/^const appVersion = .*/const appVersion = '${TAG_VERSION}';/" \
+            -e "s/^const appBuildNumber = .*/const appBuildNumber = '${NEW_BUILD}';/" lib/app_version.dart
 
           echo "Updated pubspec.yaml:"
           grep "^version:" pubspec.yaml
@@ -86,6 +100,7 @@ jobs:
       version: ${{ steps.version.outputs.VERSION }}
       tag: ${{ steps.version.outputs.TAG }}
       flutter_version: ${{ steps.flutter.outputs.FLUTTER_VERSION }}
+      rust_version: ${{ steps.rust.outputs.RUST_VERSION }}
     steps:
       - name: Extract version from tag
         id: version
@@ -96,7 +111,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          sparse-checkout: pubspec.yaml
+          sparse-checkout: |
+            pubspec.yaml
+            rust-toolchain.toml
           sparse-checkout-cone-mode: false
 
       - name: Extract Flutter version from pubspec.yaml
@@ -106,30 +123,21 @@ jobs:
           echo "FLUTTER_VERSION=${FLUTTER_VERSION}" >> $GITHUB_OUTPUT
           echo "Using Flutter version: ${FLUTTER_VERSION}"
 
-  verify-native:
-    name: Verify monero_c binaries
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: Binaries match the pinned monero_c commit
+      # For the iOS and Windows jobs. The Android and Linux ones build in the
+      # builder image, which has this toolchain.
+      - name: Extract Rust toolchain from rust-toolchain.toml
+        id: rust
         run: |
-          set -euo pipefail
-          EXPECTED=$(awk '/^  monero:/{f=1} f&&/resolved-ref:/{gsub(/"/,"",$2);print $2;exit}' pubspec.lock)
-          [ -n "$EXPECTED" ] || { echo "::error::no monero resolved-ref in pubspec.lock"; exit 1; }
-          MANIFEST=$(sed -n 's/^# monero_c //p' monero_c.sha256)
-          if [ "$EXPECTED" != "$MANIFEST" ]; then
-            echo "::error::monero_c.sha256 pins $MANIFEST but pubspec.lock pins $EXPECTED"
-            exit 1
-          fi
-          sha256sum -c monero_c.sha256
+          RUST_VERSION=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -1)
+          test -n "$RUST_VERSION"
+          echo "RUST_VERSION=${RUST_VERSION}" >> $GITHUB_OUTPUT
+          echo "Using Rust toolchain: ${RUST_VERSION}"
 
   build-android:
     name: Android
     runs-on: ubuntu-latest
     environment: Release
-    needs: [version, verify-native]
+    needs: version
     steps:
       - name: Free up disk space
         run: |
@@ -142,8 +150,6 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          submodules: recursive
 
       - name: Pull builder image
         run: docker pull ghcr.io/magicgrants/skylight-wallet-builder:latest
@@ -188,7 +194,12 @@ jobs:
           NDK_VERSION=$(sed -n 's/^[[:space:]]*ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
           test -n "$NDK_VERSION"
           # No key.properties: gradle debug-signs; the real key is applied in the signing pass.
-          # Fixed build path for reproducibility
+          # Fixed build path, cargo home and pub cache for reproducibility: the
+          # Rust libraries record their source paths. cargokit builds
+          # wallet_monero_oxide (the Monero wallet library) and wallet_openalias
+          # for each ABI with the image's Android targets;
+          # pin-rust-toolchain.sh points both at the rust-toolchain.toml
+          # version and makes cargo honor their Cargo.lock.
           docker run --rm \
             -v "$PWD:/tmp/skylight" \
             -w /tmp/skylight \
@@ -219,6 +230,13 @@ jobs:
       - name: Check the Tor library's build paths
         run: |
           bash scripts/repro/check-tor-paths.sh build/app/outputs/flutter-apk/app-*-release.apk
+
+      # Likewise the Monero library, which names the cargo home and the app's
+      # build directory (fdroid-build.sh uses the same two).
+      - name: Check the Monero library's build paths
+        run: |
+          bash scripts/repro/check-oxide-paths.sh /tmp/skylight /tmp/skylight-cargo \
+            build/app/outputs/flutter-apk/app-*-release.apk
 
       - name: Sign APKs and AAB
         env:
@@ -266,12 +284,10 @@ jobs:
     name: Linux (x86_64)
     runs-on: ubuntu-latest
     environment: Release
-    needs: [version, verify-native]
+    needs: version
     steps:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          submodules: recursive
 
       - name: Pull builder image
         run: docker pull ghcr.io/magicgrants/skylight-wallet-builder:latest
@@ -306,9 +322,10 @@ jobs:
 
       - name: Build Linux packages
         run: |
-          # cargokit builds wallet_openalias with `rustup run stable`, and the
-          # image only has the rust-toolchain.toml version, so pin cargokit to it
-          # (as the Android job does) instead of downloading stable mid-build.
+          # cargokit builds wallet_monero_oxide and wallet_openalias with
+          # `rustup run stable`, and the image only has the rust-toolchain.toml
+          # version, so pin cargokit to it (as the Android job does) instead of
+          # downloading stable mid-build.
           # tor_ffi_plugin's build hook uses its own pinned toolchain, which
           # rustup downloads on first use.
           VERSION='${{ needs.version.outputs.version }}'
@@ -334,15 +351,13 @@ jobs:
     name: Windows (x64)
     runs-on: windows-2022
     environment: Release
-    needs: [version, verify-native]
+    needs: version
     steps:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          submodules: recursive
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ needs.version.outputs.flutter_version }}
@@ -353,17 +368,18 @@ jobs:
       - name: Install Inno Setup
         run: choco install innosetup -y
 
-      # webcrypto builds BoringSSL, whose Windows assembly needs NASM.
-      - name: Install NASM
-        run: |
-          choco install nasm -y
-          echo "C:\Program Files\NASM" >> $env:GITHUB_PATH
-
+      # cargokit builds wallet_monero_oxide (the Monero wallet library) and
+      # wallet_openalias into DLLs during `flutter build windows`.
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.version.outputs.rust_version }}
           targets: x86_64-pc-windows-msvc
+
+      # cargokit would otherwise build with whatever `stable` is that day.
+      - name: Pin cargokit's Rust toolchain
+        shell: bash
+        run: bash scripts/pin-rust-toolchain.sh
 
       - name: Build Windows release
         run: flutter build windows --release
@@ -383,15 +399,13 @@ jobs:
     name: iOS
     runs-on: macos-26
     environment: Release
-    needs: [version, verify-native]
+    needs: version
     steps:
       - name: Checkout repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          submodules: recursive
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ needs.version.outputs.flutter_version }}
@@ -401,10 +415,13 @@ jobs:
           brew untap aws/tap 2>/dev/null || true   # runner pre-taps it; newer brew nags about untrusted taps
           brew install cocoapods
 
+      # cargokit builds wallet_monero_oxide (the Monero wallet library) and
+      # wallet_openalias into static libraries, each force-loaded into its
+      # pod's framework, from the pods' build phases.
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.version.outputs.rust_version }}
           targets: aarch64-apple-ios
 
       - name: Import code signing
@@ -461,6 +478,8 @@ jobs:
       - name: Build IPA
         run: |
           flutter pub get --enforce-lockfile
+          # cargokit would otherwise build with whatever `stable` is that day.
+          bash scripts/pin-rust-toolchain.sh
           flutter build ipa --dart-define=DEMO_MODE=true --release --export-options-plist=ios/ExportOptions.plist
 
       - name: Check Swift package pins

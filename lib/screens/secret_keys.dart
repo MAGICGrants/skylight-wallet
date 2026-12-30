@@ -114,31 +114,36 @@ class _SecretKeysScreenState extends State<SecretKeysScreen> with SecureScreenMi
       asModal: widget.asModal,
       onBack: widget.asModal ? null : () => Navigator.pop(context),
       fields: [
-        if (data.bip39 != null)
-          KeyRevealField(
-            label: '${i18n.secretKeysMnemonic} (bip39)',
-            value: data.bip39!,
-            revealable: true,
-          ),
-        KeyRevealField(
-          label: '${i18n.secretKeysMnemonic} (legacy)',
-          value: data.legacy,
-          revealable: true,
-        ),
-        if (data.polyseed.isNotEmpty)
-          KeyRevealField(
-            label: '${i18n.secretKeysMnemonic} (polyseed)',
-            value: data.polyseed,
-            revealable: true,
-          ),
+        // The words that were written down come first: the BIP39 phrase if the
+        // wallet was restored from one, or the Polyseed.
+        if (data.bip39 != null) _phrase(i18n, 'BIP39', data.bip39!),
+        if (data.polyseed.isNotEmpty) _phrase(i18n, 'Polyseed', data.polyseed),
+        _phrase(i18n, 'Legacy', data.legacy),
         KeyRevealField(
           label: i18n.secretKeysSecretSpendKey,
+          icon: HeadingIcons.keys,
           value: data.secretSpendKey,
           revealable: true,
         ),
-        KeyRevealField(label: i18n.secretKeysPublicSpendKey, value: data.publicSpendKey),
-        KeyRevealField(label: i18n.secretKeysPublicViewKey, value: data.publicViewKey),
+        KeyRevealField(
+          label: i18n.secretKeysPublicSpendKey,
+          icon: HeadingIcons.keys,
+          value: data.publicSpendKey,
+        ),
+        KeyRevealField(
+          label: i18n.secretKeysPublicViewKey,
+          icon: HeadingIcons.viewKeys,
+          value: data.publicViewKey,
+        ),
       ],
     );
   }
+
+  KeyRevealField _phrase(AppLocalizations i18n, String format, String words) => KeyRevealField(
+    label: '${i18n.secretKeysMnemonic} ($format)',
+    icon: HeadingIcons.phrase,
+    value: words,
+    words: true,
+    revealable: true,
+  );
 }

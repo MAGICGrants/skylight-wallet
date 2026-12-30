@@ -136,7 +136,7 @@ class DesktopReceiveView extends StatelessWidget {
             qrHint,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontFamily: 'Ubuntu',
+              fontFamily: BrandFonts.text,
               fontSize: 12,
               height: 1.5,
               color: BrandColors.inkMuted,
@@ -158,21 +158,17 @@ class DesktopReceiveView extends StatelessWidget {
             selectedIndex: selectedTab,
             onSelect: onSelectTab ?? (_) {},
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
         ],
-        SectionHeader(label: qrHeading, padding: EdgeInsets.zero),
-        const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: BrandColors.card,
-            border: Border.all(color: BrandColors.border),
-            borderRadius: BorderRadius.circular(16),
-          ),
+        SectionCard(
+          label: qrHeading,
+          icon: HeadingIcons.wallet,
+          gap: 9,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: SelectableText(
             address,
             style: TextStyle(
-              fontFamily: 'Ubuntu Mono',
+              fontFamily: BrandFonts.mono,
               fontSize: 13.5,
               height: 1.7,
               color: BrandColors.ink,

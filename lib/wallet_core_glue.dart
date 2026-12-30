@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:skylight_wallet/models/app_wallet.dart';
 import 'package:skylight_wallet/models/monero_wallet_adapter.dart';
 import 'package:skylight_wallet/widgets/tx_details.dart' show TxDetailsDialog;
+import 'package:skylight_wallet/app_version.dart' show appVersion;
 import 'package:skylight_wallet/periodic_tasks.dart'
     show applyBackgroundTaskRegistration, backgroundDispatcher;
 import 'package:skylight_wallet/services/foreground_sync_service.dart'
@@ -24,16 +25,19 @@ import 'package:wallet_domain/wallet_domain.dart'
         WalletAppConfig,
         WalletManager,
         CryptoWallet,
+        MoneroSeedCodec,
         SeedSource,
         RestorePoint,
-        TxDetails,
-        baseUnitsToDecimalString;
+        TxDetails;
 import 'package:wallet_backup_platform/wallet_backup_platform.dart'
     show MetadataBackupConfig, MetadataBackupSetup;
 import 'package:wallet_fhse/security_keys_ui.dart' show SecurityKeysUi, SecurityKeysUiConfig;
 import 'package:wallet_fhse/wallet_fhse.dart' show FhseNative, FhseWalletGuard;
 import 'package:wallet_monero/wallet_monero.dart' show MoneroWallet, closeOrphanedMoneroWallets;
+import 'package:wallet_monero_oxide/wallet_monero_oxide.dart'
+    show OxideMoneroBackend, OxidePbkdf2, OxideSeedCodec;
 import 'package:wallet_openalias/wallet_openalias.dart' show resolveOpenAlias;
+import 'package:wallet_ui/wallet_ui.dart' show formatExactAmount;
 
 const _moneroDecimals = 12;
 
@@ -50,9 +54,15 @@ void installWalletCore() {
 
   WalletAppConfig.install(WalletAppConfig.skylight);
   CryptoWallet.aliasResolver = resolveOpenAlias;
+  // What wallet files' keys are derived with. No default: without this line
+  // nothing in the isolate could open one.
+  wcore.WalletFileCrypto.kdf = const OxidePbkdf2();
+  // Polyseed and Monero's 25-word seeds, from the library that restores them.
+  MoneroSeedCodec.current = const OxideSeedCodec();
   // Android: native Monero wallets an app isolate left open when it was
   // destroyed (swiped away) are closed by whoever takes over.
-  WalletManager.closeOrphanedWallets = closeOrphanedMoneroWallets;
+  WalletManager.closeOrphanedWallets = ({String? exceptToken}) =>
+      closeOrphanedMoneroWallets(exceptToken: exceptToken, backend: const OxideMoneroBackend());
 
   // Where the wallet password is generated (mobile and macOS) it is FHSE's
   // root, derived from the seed, and security keys can later take it out of
@@ -73,7 +83,7 @@ void installWalletCore() {
   wcore.NotificationService.androidSmallIcon = 'ic_stat_skylight';
 
   BackgroundSync.install(
-    coins: () => [MoneroWallet()],
+    coins: () => [newMoneroWallet()],
     workmanagerCallback: backgroundDispatcher,
     foregroundCallback: foregroundSyncCallback,
     ensureTorConnected: TorSettingsService.sharedInstance.ensureConnected,
@@ -97,12 +107,16 @@ void installWalletCore() {
       await SharedPreferencesService.get<bool>(SharedPreferencesKeys.loggingEnabled) ?? false;
 
   CryptoWallet.incomingTxNotifier = (tx, _) {
-    final amount =
-        double.tryParse(baseUnitsToDecimalString(tx.amountBaseUnits, _moneroDecimals)) ?? 0;
-    void show() => NotificationService().showIncomingTxNotification(
-      title: 'Incoming transaction',
-      body: 'You received $amount XMR',
-    );
+    Future<void> show() async {
+      // A background run has its own isolate, which has not read them yet.
+      await wcore.NumberSeparators.load();
+      final amount = formatExactAmount(tx.amountBaseUnits, _moneroDecimals, symbol: 'XMR');
+      await NotificationService().showIncomingTxNotification(
+        title: 'Incoming transaction',
+        body: 'You received $amount',
+      );
+    }
+
     if (!_isMobile) {
       // Desktop has no notifications toggle (it's Android/iOS-only), so it always
       // shows an incoming-tx notification.
@@ -121,7 +135,7 @@ void installWalletCore() {
 /// The wallets the app's [WalletManager] holds. Tests can swap it for sample
 /// ones, which makes it easier to take promotional screenshots and recordings.
 @visibleForTesting
-List<CryptoWallet> Function() appCoins = () => [MoneroWallet()];
+List<CryptoWallet> Function() appCoins = () => [newMoneroWallet()];
 
 /// The wallet-core [WalletManager] provider.
 ChangeNotifierProvider<WalletManager> walletManagerProvider() =>
@@ -133,7 +147,9 @@ Future<bool> startupWalletManager(BuildContext context) =>
     _loadExistingWalletManager(Provider.of<WalletManager>(context, listen: false));
 
 Future<bool> _loadExistingWalletManager(WalletManager manager) async {
-  if (await manager.hasAnyExistingWallet()) {
+  // Finishes what a delete or a restore cut short left first. Throws when the
+  // files cannot be read, which is not the same as no wallet.
+  if (await manager.startUp()) {
     // App Lock is always on, so nothing is decrypted before the user gets past
     // it: the unlock screen opens the wallet (wallet_fhse's
     // unlockAppLockWithDevice). Linux and Windows wait for the typed password
@@ -182,17 +198,24 @@ void setWalletPassword(BuildContext context, String password) {
 }
 
 /// Restores the wallet from a mnemonic at [restoreHeight], then opens + syncs.
-/// Throws Exception('Invalid mnemonic.') on an unrecognized seed.
+/// Throws Exception('Invalid mnemonic.') on an unrecognized seed. [startOver]
+/// is from the unlock screen, over a wallet that does not open: its files are
+/// kept aside.
 Future<void> restoreWallet(
   BuildContext context, {
   required String mnemonic,
   required int restoreHeight,
+  bool startOver = false,
 }) async {
   final manager = Provider.of<WalletManager>(context, listen: false);
   final seed = SeedSource.detect(mnemonic);
   if (seed == null) throw Exception('Invalid mnemonic.');
   if (!manager.hasPassword) manager.useGeneratedPassword();
-  await manager.restoreAll(seed: seed, from: RestorePoint.height(restoreHeight));
+  await manager.restoreAll(
+    seed: seed,
+    from: RestorePoint.height(restoreHeight),
+    startOver: startOver,
+  );
   manager.syncInBackground();
 }
 
@@ -243,15 +266,20 @@ Future<void> deleteWallet(BuildContext context) async {
 /// Rebuilds the wallet if the server kind (LWS↔node) changed, then resyncs.
 void applyConnectionChange(BuildContext context) {
   final manager = Provider.of<WalletManager>(context, listen: false);
-  // Restart the foreground service too, so its isolate re-reads the new server,
-  // and re-register the background tasks, which depend on LWS or node and on
-  // Tor; both only once the wallet has been rebuilt for it.
-  unawaited(
-    manager
-        .applyConnectionChange('XMR')
-        .then((_) => restartForegroundSyncIfRunning())
-        .then((_) => applyBackgroundTaskRegistration()),
-  );
+  unawaited(() async {
+    try {
+      await manager.applyConnectionChange('XMR');
+    } catch (e) {
+      // No answer yet, or locked meanwhile. The rest does not depend on it.
+      wcore.log(wcore.LogLevel.warn, 'A saved connection did not connect: ${e.runtimeType}');
+    }
+    // The foreground service too, so its isolate re-reads the new server.
+    await restartForegroundSyncIfRunning();
+    // Only once the wallet has been rebuilt for the new server: the background
+    // tasks depend on LWS or node and on Tor. Not with the wallet closed: looking
+    // for the new kind's file, and not finding it, would undo what was saved.
+    if (manager.getWallet('XMR')?.isLoaded ?? false) await applyBackgroundTaskRegistration();
+  }());
 }
 
 // ----- Security keys (FHSE) -----
@@ -291,3 +319,14 @@ void installMetadataBackup() {
     ),
   );
 }
+
+/// The Monero network this build talks to: 0 mainnet (the default), 1 testnet,
+/// 2 stagenet. `--dart-define=MONERO_NETWORK=1` builds a testnet app.
+const int moneroNetworkType = int.fromEnvironment('MONERO_NETWORK');
+
+/// A [MoneroWallet] on the monero-oxide backend, for [moneroNetworkType].
+MoneroWallet newMoneroWallet() => MoneroWallet(
+  backend: const OxideMoneroBackend(),
+  networkTypeOverride: moneroNetworkType == 0 ? null : moneroNetworkType,
+  appVersion: appVersion,
+);

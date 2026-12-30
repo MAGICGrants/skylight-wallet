@@ -1,40 +1,48 @@
-# TLS against the monero_c library this app ships, on every platform it ships
-# for: LWS and node, direct and through a SOCKS proxy, and the wallet's own
-# connect path with the CA bundle. The checks live in wallet-core
-# (`package:wallet_monero/testing.dart`) and run here as an integration test,
-# inside the real app on each platform, so they see the committed binaries and
-# the app's own asset bundle.
+# The CA bundle and the Monero library's TLS, inside the real app on every
+# platform it ships for (integration_test/ca_bundle_test.dart). The library,
+# wallet-core's wallet_monero_oxide, is built by cargokit for each platform and
+# uses rustls with no roots of its own, so it trusts exactly the CA file the
+# app hands it. The test checks that the shipped bundle reaches the app
+# directory, that a file with no certificate is refused, and, for LWS and node
+# mode, that a server the handed file vouches for is accepted and one it does
+# not is refused during the handshake.
 #
-# Every server, proxy and certificate is local to the runner; nothing is
-# contacted over the network.
+# Every server and certificate is local to the runner; nothing is contacted
+# over the network.
 name: Native TLS
 
 on:
   pull_request:
     paths:
-      - 'android/app/src/main/jniLibs/**'
-      - 'ios/Frameworks/**'
-      - 'linux/*.so'
-      - 'windows/*.dll'
+      - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'rust-toolchain.toml'
+      - 'scripts/pin-rust-toolchain.sh'
       - 'integration_test/**'
       - '.github/workflows/native-tls.yml'
   workflow_dispatch:
 
 env:
-  TEST: integration_test/native_tls_test.dart
+  TEST: integration_test/ca_bundle_test.dart
 
 jobs:
   flutter-version:
-    name: Flutter version
+    name: Flutter and Rust versions
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.read.outputs.version }}
+      rust: ${{ steps.rust.outputs.version }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       - id: read
         run: echo "version=$(grep -E '^\s+flutter:\s+' pubspec.yaml | head -1 | sed 's/.*flutter:\s*//')" >> "$GITHUB_OUTPUT"
+
+      - id: rust
+        run: |
+          version=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' rust-toolchain.toml | head -1)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   android:
     name: Android (emulator)
@@ -59,17 +67,21 @@ jobs:
       - name: Use JDK 21, as the release builder does
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ needs.flutter-version.outputs.version }}
 
       - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.flutter-version.outputs.rust }}
           targets: x86_64-linux-android
 
       - run: flutter pub get --enforce-lockfile
+
+      # The toolchain and lockfiles the release builds use.
+      - run: bash scripts/pin-rust-toolchain.sh
+        shell: bash
 
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -87,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ needs.flutter-version.outputs.version }}
@@ -99,10 +111,14 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.flutter-version.outputs.rust }}
           targets: aarch64-apple-ios-sim
 
       - run: flutter pub get --enforce-lockfile
+
+      # The toolchain and lockfiles the release builds use.
+      - run: bash scripts/pin-rust-toolchain.sh
+        shell: bash
 
       - name: Boot a simulator
         run: |
@@ -164,22 +180,20 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ needs.flutter-version.outputs.version }}
 
-      # webcrypto builds BoringSSL, whose Windows assembly needs NASM.
-      - name: Install NASM
-        run: |
-          choco install nasm -y
-          echo "C:\Program Files\NASM" >> $env:GITHUB_PATH
-
       - uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ needs.flutter-version.outputs.rust }}
           targets: x86_64-pc-windows-msvc
 
       - run: flutter pub get --enforce-lockfile
+
+      # The toolchain and lockfiles the release builds use.
+      - run: bash scripts/pin-rust-toolchain.sh
+        shell: bash
 
       - run: flutter test ${{ env.TEST }} -d windows

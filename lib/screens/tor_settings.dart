@@ -60,7 +60,7 @@ class TorSettingsScreen extends StatelessWidget {
     final labels = TorChoiceLabels(
       title: i18n.shared.torChoiceTitle,
       subtitle: i18n.torChoiceSubtitle,
-      builtIn: i18n.shared.torSettingsModeBuiltIn,
+      builtIn: i18n.shared.torChoiceBuiltInTitle,
       builtInDesc: i18n.shared.torChoiceBuiltInDesc(appShortName),
       external: i18n.shared.torSettingsModeExternal,
       externalDesc: i18n.shared.torChoiceExternalDesc,

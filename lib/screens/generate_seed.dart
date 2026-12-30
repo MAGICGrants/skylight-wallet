@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:wallet_domain/wallet_domain.dart' show SeedSource;
 
@@ -103,12 +102,13 @@ class _GenerateSeedScreenState extends State<GenerateSeedScreen> with SecureScre
         totalSteps: desktopOnboardingSteps,
         title: i18n.shared.generateSeedTitle,
         description: i18n.shared.generateSeedSubtitleRevealed,
+        coveredTitle: i18n.shared.generateSeedTitleCovered,
+        coveredDescription: i18n.generateSeedSubtitleCovered,
         seedWords: _seed ?? const [],
         birthdayLabel: i18n.shared.generateSeedBirthdayLabel,
         birthdayReason: i18n.shared.generateSeedBirthdayReason,
         birthdayValue: _generated != null
-            ? DateFormat.yMMM(Localizations.localeOf(context).toString())
-                  .format(_generated!.restoreDate)
+            ? formatMonth(_generated!.restoreDate, locale: dateLocaleOf(context))
             : null,
         confirmLabel: i18n.shared.generateSeedConfirm(_seed?.length ?? 0),
         passwordNote: typesWalletPassword

@@ -1,9 +1,11 @@
 package org.magicgrants.skylight
 
+import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -29,6 +31,11 @@ class MainActivity : FlutterFragmentActivity() {
     // on Android 14+ only accessibility tools may read or act on it.
     private val secureScreenChannel = "org.magicgrants.wallet/secure_screen"
 
+    // App-neutral name, for lib/util/qr_brightness.dart: full brightness while a
+    // QR code is enlarged. It overrides this window only, so it needs no
+    // permission and leaves the phone's own brightness setting alone.
+    private val screenBrightnessChannel = "org.magicgrants.wallet/screen_brightness"
+
     // Payment links (monero:) reach Dart over this channel and nowhere else; Dart
     // holds them until the user is past every lock (wallet_ui's PaymentLinkGate).
     // Flutter's own deep linking is off (the manifest's flutter_deeplinking_enabled
@@ -40,6 +47,17 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingPaymentLink: String? = null
     private var dartTakesPaymentLinks = false
 
+    // The app's own Light or Dark setting: wallet_infra's SettingsKeys.theme, as
+    // shared_preferences keeps it.
+    private val themeKey = "flutter.theme"
+    private val settings by lazy {
+        getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+    }
+    private val settingsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == themeKey) applyTheme()
+        }
+
     override fun getInitialRoute(): String? = null
 
     override fun shouldHandleDeeplinking(): Boolean = false
@@ -49,11 +67,32 @@ class MainActivity : FlutterFragmentActivity() {
         // intent it was opened with; that link was taken already.
         if (savedInstanceState == null) pendingPaymentLink = paymentLink(intent)
         super.onCreate(savedInstanceState)
+        applyTheme()
+        settings.registerOnSharedPreferenceChangeListener(settingsListener)
         // Recents shows no picture of the wallet (Android 13 and later). Not
         // FLAG_SECURE, which would also stop the user's own screenshots; the
         // screens that show a secret add that themselves (SecureScreenMixin).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
+    }
+
+    override fun onDestroy() {
+        settings.unregisterOnSharedPreferenceChangeListener(settingsListener)
+        super.onDestroy()
+    }
+
+    // Tells Android the app's setting. It draws the splash screen before any of
+    // the app runs, and remembers this for the next launch. On System the app
+    // follows the system. Before Android 12 the splash always does.
+    private fun applyTheme() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val mode =
+            when (settings.getString(themeKey, null)) {
+                "light" -> UiModeManager.MODE_NIGHT_NO
+                "dark" -> UiModeManager.MODE_NIGHT_YES
+                else -> UiModeManager.MODE_NIGHT_AUTO
+            }
+        getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -107,6 +146,15 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                         result.success(null)
                     }
+                    // After a seed was pasted from the clipboard. Cleared
+                    // rather than overwritten: an empty copy would show
+                    // Android 13's "copied" confirmation.
+                    "clear" -> {
+                        pendingClipClear?.let { clipboardHandler.removeCallbacks(it) }
+                        pendingClipClear = null
+                        clearClipboard()
+                        result.success(null)
+                    }
                     // Android 13 shows its own clipboard confirmation, so the
                     // app must not add a second one. Older releases show
                     // nothing and still need the in-app toast.
@@ -135,6 +183,22 @@ class MainActivity : FlutterFragmentActivity() {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
                         setAccessibilityDataSensitive(secure)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, screenBrightnessChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setFull" -> {
+                        window.attributes = window.attributes.apply {
+                            screenBrightness = if (call.argument<Boolean>("full") == true) {
+                                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+                            } else {
+                                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            }
+                        }
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -179,16 +243,21 @@ class MainActivity : FlutterFragmentActivity() {
         if (clearAfterSeconds <= 0) return
         val clear = Runnable {
             pendingClipClear = null
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    clipboard.clearPrimaryClip()
-                } else {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-                }
-            } catch (_: Exception) {}
+            clearClipboard()
         }
         pendingClipClear = clear
         clipboardHandler.postDelayed(clear, clearAfterSeconds * 1000L)
+    }
+
+    private fun clearClipboard() {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                clipboard.clearPrimaryClip()
+            } else {
+                clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+        } catch (_: Exception) {}
     }
 
     companion object {

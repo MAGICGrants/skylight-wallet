@@ -1,15 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
+import 'package:skylight_wallet/app_version.dart';
 import 'package:skylight_wallet/l10n/app_localizations.dart';
 import 'package:skylight_wallet/l10n/shared_strings.dart';
 import 'package:skylight_wallet/models/app_wallet.dart';
 import 'package:skylight_wallet/models/contact_model.dart';
 import 'package:skylight_wallet/models/fiat_rate_model.dart';
-import 'package:skylight_wallet/widgets/connection_settings_form.dart';
 import 'package:skylight_wallet/models/language_model.dart';
 import 'package:skylight_wallet/models/theme_model.dart';
 import 'package:skylight_wallet/screens/lws_keys.dart';
@@ -22,7 +21,8 @@ import 'package:wallet_fhse/security_keys_ui.dart'
     show AppLockTile, DesktopAutoLockTile, FhseLocalizations, SecurityKeysState, securityKeysState;
 import 'package:wallet_domain/wallet_domain.dart' show AddressLabelModel, OpenAliasMode;
 import 'package:wallet_fhse/wallet_fhse.dart' show SecurityKeyService;
-import 'package:wallet_infra/wallet_infra.dart' show SyncFrequency, loadSyncFrequency;
+import 'package:wallet_infra/wallet_infra.dart'
+    show NumberSeparators, SyncFrequency, loadSyncFrequency;
 import 'package:skylight_wallet/services/notifications_service.dart';
 import 'package:skylight_wallet/services/shared_preferences_service.dart';
 import 'package:skylight_wallet/services/tor_settings_service.dart';
@@ -68,23 +68,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Toggles animate only after the stored values have loaded, so they don't
   // slide from off→on when the screen first appears.
   var _animateToggles = false;
-  String _appVersion = '';
-  String _buildNumber = '';
 
   @override
   void initState() {
     super.initState();
     _loadPreferences();
-    _loadPackageInfo();
-  }
-
-  void _loadPackageInfo() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    if (!mounted) return;
-    setState(() {
-      _appVersion = packageInfo.version;
-      _buildNumber = packageInfo.buildNumber;
-    });
   }
 
   void _loadPreferences() async {
@@ -217,6 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: i18n.shared.settingsDeleteWalletButton,
       body: i18n.shared.settingsDeleteWalletDialogText,
       confirmLabel: i18n.shared.settingsDeleteWalletDialogDeleteButton,
+      acknowledgeLabel: i18n.shared.settingsDeleteWalletHavePhrase,
       cancelLabel: i18n.shared.cancel,
       onConfirm: _deleteWallet,
     );
@@ -280,7 +269,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: i18n.settingsViewLwsKeysDialogText,
       confirmLabel: i18n.settingsViewLwsKeysDialogRevealButton,
       cancelLabel: i18n.shared.cancel,
-      confirmColor: BrandColors.warning,
+      // Nothing is deleted: the button is an ordinary one.
+      confirmColor: BrandColors.primary,
     );
     if (ok != true || !mounted) return;
     if (isDesktop) {
@@ -307,6 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: i18n.settingsViewSecretKeysDialogText,
       confirmLabel: i18n.settingsViewSecretKeysDialogRevealButton,
       cancelLabel: i18n.shared.cancel,
+      confirmColor: BrandColors.primary,
     );
     if (ok != true || !mounted) return;
     if (isDesktop) {
@@ -317,7 +308,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _deleteWallet() async {
-    await deleteWallet(context);
+    try {
+      await deleteWallet(context);
+    } catch (e) {
+      // Only when nothing was deleted: the app could not write that it began.
+      log(LogLevel.error, 'Deleting the wallet failed: $e');
+      if (mounted) showBrandToast(context, AppLocalizations.of(context)!.shared.unknownError);
+      return;
+    }
     if (mounted) {
       Navigator.pushNamedAndRemoveUntil(context, '/welcome', (Route<dynamic> route) => false);
     }
@@ -346,27 +344,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _showNumberSeparators() => showNumberSeparatorsSheet(
+    context,
+    strings: AppLocalizations.of(context)!.shared,
+    currency: context.read<FiatRateModel>().fiatCurrency,
+    iconBg: BrandColors.surfaceTinted,
+    iconColor: BrandColors.primaryDeep,
+  );
+
   void _showConnectionSettings() async {
-    final i18n = AppLocalizations.of(context)!;
-
-    void onSaved() {
-      // Rebuilds the wallet if the server kind (LWS↔node) changed, then resyncs.
-      applyConnectionChange(context);
-      Provider.of<FiatRateModel>(context, listen: false).startService();
-      Navigator.pop(context);
-    }
-
-    await showSettingsFormSheet(
-      context,
-      icon: Icons.dns,
-      title: i18n.settingsConnectionSettingsLabel,
-      form: ConnectionSettingsForm(
-        saveButtonLabel: i18n.shared.save,
-        onSaved: onSaved,
-        isInDialog: true,
-        onCancel: () => Navigator.pop(context),
-      ),
-    );
+    await showConnectionSettingsSheet(context);
     // The connection address subtitle follows the wallet, but the Tor mode row
     // reads a singleton — refresh so an edit here shows immediately.
     if (mounted) setState(() {});
@@ -505,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final groups = <Widget>[
       SettingsGroup(
         label: i18n.shared.settingsSectionGeneral,
+        icon: HeadingIcons.general,
         tiles: [
           SettingsNavTile(
             title: i18n.shared.settingsThemeLabel,
@@ -516,16 +504,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: languageNames[language.language]?.$1 ?? language.language.toUpperCase(),
             onTap: () => showLanguageSheet(context),
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.settingsConnectionSettingsLabel,
-            subtitle: connectionSubtitle,
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: connectionSubtitle,
             onTap: _showConnectionSettings,
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.settingsFiatApiSettingsLabel,
-            subtitle: fiatSubtitle,
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: fiatSubtitle,
             onTap: _showFiatApiSettings,
           ),
           // Needs a price to work from, so it is only offered with prices on.
@@ -535,10 +521,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: trimDecimalsValue(i18n.shared, fiatRate.trimDecimals, fiatRate.fiatCurrency),
               onTap: _showTrimDecimals,
             ),
+          SettingsNavTile(
+            title: i18n.shared.numberSeparatorsLabel,
+            value: numberSeparatorsValue(NumberSeparators.current),
+            valueMono: true,
+            onTap: _showNumberSeparators,
+          ),
         ],
       ),
       SettingsGroup(
         label: i18n.shared.settingsSectionSecurityPrivacy,
+        icon: HeadingIcons.lock,
         tiles: [
           // Always on: how long the app may be away before it asks again.
           const AppLockTile(),
@@ -549,30 +542,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: _securityKeysValue(FhseLocalizations.of(context)),
               onTap: _openAdvancedSecurity,
             ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.settingsTorSettingsLabel,
-            subtitle: _torModeLabel(i18n),
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: _torModeLabel(i18n),
             onTap: _showTorSettings,
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.settingsOpenAliasSettingsLabel,
-            subtitle: _openAliasModeLabel(i18n),
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: _openAliasModeLabel(i18n),
             onTap: _showOpenAliasSettings,
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.securityChecklistLabel,
-            subtitle: _checklistShown
+            value: _checklistShown
                 ? i18n.shared.securityChecklistShown
                 : i18n.shared.securityChecklistHidden,
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
             onTap: _showSecurityChecklist,
           ),
         ],
       ),
       SettingsGroup(
         label: i18n.shared.settingsSectionData,
+        icon: HeadingIcons.data,
         tiles: [
           SettingsNavTile(
             title: BackupLocalizations.of(context).backupTitle,
@@ -590,22 +581,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Only meaningful with logs to export, so hide it when
           // logging is off rather than disabling it.
           if (Platform.isIOS && _loggingEnabled)
-            SettingsLinkTile(
+            SettingsActionTile(
               title: i18n.shared.settingsExportLogsLabel,
               linkLabel: i18n.shared.settingsExportLogsButton,
               onTap: _exportLogs,
             ),
           // Each only while there is something to delete.
           if (hasContacts)
-            SettingsLinkTile(
+            SettingsActionTile(
               title: i18n.shared.settingsDeleteAddressBookButton,
-              titleColor: BrandColors.error,
+              destructive: true,
               onTap: _showDeleteAddressBookDialog,
             ),
           if (hasLabels)
-            SettingsLinkTile(
+            SettingsActionTile(
               title: i18n.shared.settingsDeleteAddressLabelsButton,
-              titleColor: BrandColors.error,
+              destructive: true,
               onTap: _showDeleteAddressLabelsDialog,
             ),
         ],
@@ -613,6 +604,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (showNotifyToggle)
         SettingsGroup(
           label: i18n.shared.settingsSectionBehaviour,
+          icon: HeadingIcons.behavior,
           tiles: [
             SettingsNavTile(
               title: i18n.shared.settingsSyncFrequencyLabel,
@@ -630,26 +622,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       SettingsGroup(
         label: i18n.shared.settingsSectionWallet,
+        icon: HeadingIcons.wallet,
         tiles: [
-          SettingsLinkTile(
-            title: i18n.settingsLwsViewKeysLabel,
-            titleColor: BrandColors.warning,
-            onTap: _showViewLwsKeysDialog,
-          ),
-          SettingsLinkTile(
-            title: i18n.settingsSecretKeysLabel,
-            titleColor: BrandColors.error,
-            onTap: _showViewSecretKeysDialog,
-          ),
-          SettingsLinkTile(
+          SettingsNavTile(title: i18n.settingsLwsViewKeysLabel, onTap: _showViewLwsKeysDialog),
+          SettingsNavTile(title: i18n.settingsSecretKeysLabel, onTap: _showViewSecretKeysDialog),
+          SettingsActionTile(
             title: i18n.shared.settingsDeleteWalletButton,
-            titleColor: BrandColors.error,
+            destructive: true,
             onTap: _showDeleteWalletDialog,
           ),
         ],
       ),
       SettingsGroup(
         label: i18n.shared.settingsSectionAbout,
+        icon: HeadingIcons.about,
         tiles: [
           SettingsNavTile(
             title: i18n.welcomeTermsLink,
@@ -669,7 +655,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final versionFooter = Center(
       child: Text(
-        'Skylight Wallet v$_appVersion (build $_buildNumber)',
+        'Skylight Wallet v$appVersion (build $appBuildNumber)',
         style: BrandText.caption.copyWith(color: BrandColors.inkFaint),
       ),
     );
@@ -745,7 +731,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text(
                   i18n.shared.settingsTitle,
                   style: TextStyle(
-                    fontFamily: 'Ubuntu',
+                    fontFamily: BrandFonts.text,
                     fontSize: 21,
                     height: 1.25,
                     fontWeight: FontWeight.w700,

@@ -17,7 +17,7 @@ void main() {
   final dest = '4${'a' * 94}';
 
   setUpAll(() => WalletFileCrypto.kdf = const FastTestPbkdf2());
-  tearDownAll(() => WalletFileCrypto.kdf = const WebCryptoPbkdf2());
+  tearDownAll(() => WalletFileCrypto.kdf = null);
 
   setUp(() async {
     tmp = Directory.systemTemp.createTempSync('monero_sweep_fee');
@@ -28,7 +28,7 @@ void main() {
     WalletLog.sink = MemoryLogSink();
     backend = FakeMoneroBackend();
     final wallet = MoneroWallet(backend: backend);
-    backend.existingWalletPaths.add(await wallet.walletPathForType('lws'));
+    backend.existingWalletPaths.add(await wallet.resolveWalletPath());
     await wallet.openExisting(password: 'pw');
     adapter = MoneroWalletAdapter(wallet, readStoredSeed: () async => null);
   });

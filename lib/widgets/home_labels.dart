@@ -11,8 +11,6 @@ HomeLabels homeLabels(AppLocalizations i18n) => HomeLabels(
   change: i18n.shared.homeIncomingChange,
   chartTitle: i18n.shared.homeChartTitle,
   chartToday: i18n.shared.homeChartToday,
-  chartEachCoin: i18n.shared.homeChartEachCoin,
-  chartNew: i18n.shared.homeChartNew,
   chartEmpty: i18n.shared.homeChartEmpty,
 );
 

@@ -47,7 +47,7 @@ class _FiatApiSetupScreenState extends State<FiatApiSetupScreen> {
     final labels = FiatSetupLabels(
       title: i18n.shared.fiatApiSetupTitle,
       subtitle: i18n.fiatApiSetupDescription,
-      torOnly: i18n.shared.fiatApiSettingsModeTorOnly,
+      torOnly: i18n.shared.torOnlyChoiceTitle,
       torOnlyDesc: i18n.shared.fiatModeTorOnlyDesc,
       clearnet: i18n.shared.clearnetOnlyChoice,
       clearnetDesc: i18n.shared.fiatModeClearnetDesc,

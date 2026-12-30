@@ -10,6 +10,10 @@ import 'package:skylight_wallet/widgets/ui/ui.dart';
 /// strength/match hints and the acknowledgement are desktop-only copy.
 class DesktopCreatePasswordView extends StatefulWidget {
   final CreatePasswordLabels labels;
+
+  /// The two fields' headings.
+  final String passwordHeading;
+  final String confirmHeading;
   final String continueText;
   final String noteLaunch;
   final String noteNotCloud;
@@ -22,6 +26,8 @@ class DesktopCreatePasswordView extends StatefulWidget {
   const DesktopCreatePasswordView({
     super.key,
     required this.labels,
+    required this.passwordHeading,
+    required this.confirmHeading,
     required this.continueText,
     required this.noteLaunch,
     required this.noteNotCloud,
@@ -87,7 +93,7 @@ class _DesktopCreatePasswordViewState extends State<DesktopCreatePasswordView> {
         children: [
           _passwordField(
             controller: _password,
-            label: l.passwordHint,
+            label: widget.passwordHeading,
             obscured: _obscurePassword,
             onToggle: () => setState(() => _obscurePassword = !_obscurePassword),
           ),
@@ -96,7 +102,7 @@ class _DesktopCreatePasswordViewState extends State<DesktopCreatePasswordView> {
           const SizedBox(height: 18),
           _passwordField(
             controller: _confirm,
-            label: l.confirmPasswordHint,
+            label: widget.confirmHeading,
             obscured: _obscureConfirm,
             onToggle: () => setState(() => _obscureConfirm = !_obscureConfirm),
           ),
@@ -107,8 +113,8 @@ class _DesktopCreatePasswordViewState extends State<DesktopCreatePasswordView> {
     );
   }
 
-  /// A labeled inset field — small-caps mono label above a white bordered box —
-  /// matching the design and the app's other inputs (not a Material text field).
+  /// A password field in a box, under the heading that names it (not a Material
+  /// text field).
   Widget _passwordField({
     required TextEditingController controller,
     required String label,
@@ -116,72 +122,49 @@ class _DesktopCreatePasswordViewState extends State<DesktopCreatePasswordView> {
     required VoidCallback onToggle,
   }) {
     final shared = AppLocalizations.of(context)!.shared;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // The field below carries this as its name, read as written (shown
-        // upper-cased, a short word can be spelled out letter by letter).
-        ExcludeSemantics(
-          child: Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontFamily: 'Ubuntu Mono',
-              fontSize: 10,
-              height: 1,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
+    return SectionCard(
+      label: label,
+      icon: HeadingIcons.lock,
+      gap: 9,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                obscureText: obscured,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                smartDashesType: SmartDashesType.disabled,
+                smartQuotesType: SmartQuotesType.disabled,
+                style: TextStyle(
+                  fontFamily: BrandFonts.mono,
+                  fontSize: 16,
+                  letterSpacing: obscured ? 3.5 : 0.5,
+                  color: BrandColors.ink,
+                ),
+                cursorColor: BrandColors.primary,
+                decoration: const InputDecoration.collapsed(hintText: ''),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Tappable(
+            onTap: onToggle,
+            // What pressing does: show while hidden, hide while shown.
+            semanticLabel: obscured ? shared.a11yShowPassword : shared.a11yHidePassword,
+            focusRadius: BorderRadius.circular(10),
+            child: Icon(
+              obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+              size: 20,
               color: BrandColors.inkMuted,
             ),
           ),
-        ),
-        const SizedBox(height: 9),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-            color: BrandColors.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: BrandColors.border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  label: label,
-                  child: TextField(
-                    controller: controller,
-                    obscureText: obscured,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    enableIMEPersonalizedLearning: false,
-                    smartDashesType: SmartDashesType.disabled,
-                    smartQuotesType: SmartQuotesType.disabled,
-                    style: TextStyle(
-                      fontFamily: 'Ubuntu Mono',
-                      fontSize: 16,
-                      letterSpacing: obscured ? 3.5 : 0.5,
-                      color: BrandColors.ink,
-                    ),
-                    cursorColor: BrandColors.primary,
-                    decoration: const InputDecoration.collapsed(hintText: ''),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Tappable(
-                onTap: onToggle,
-                // What pressing does: show while hidden, hide while shown.
-                semanticLabel: obscured ? shared.a11yShowPassword : shared.a11yHidePassword,
-                focusRadius: BorderRadius.circular(10),
-                child: Icon(
-                  obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                  size: 20,
-                  color: BrandColors.inkMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -194,7 +177,7 @@ class _DesktopCreatePasswordViewState extends State<DesktopCreatePasswordView> {
       child: Text(
         text,
         style: TextStyle(
-          fontFamily: 'Ubuntu',
+          fontFamily: BrandFonts.text,
           fontSize: 12,
           color: ok ? BrandColors.success : BrandColors.error,
         ),

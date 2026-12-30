@@ -168,8 +168,7 @@ Future<bool?> showOpenAliasSheet(BuildContext context) {
     labels: OpenAliasSettingsLabels(
       title: i18n.shared.settingsOpenAliasSettingsLabel,
       subtitle: i18n.shared.openAliasSettingsSheetSubtitle,
-      modeLabel: i18n.shared.fiatApiSettingsModeLabel,
-      torOnly: i18n.shared.fiatApiSettingsModeTorOnly,
+      torOnly: i18n.shared.torOnlyChoiceTitle,
       torOnlyDesc: i18n.shared.openAliasModeTorOnlyDesc,
       clearnet: i18n.shared.clearnetOnlyChoice,
       clearnetDesc: i18n.shared.openAliasModeClearnetDesc,

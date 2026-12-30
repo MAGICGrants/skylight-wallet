@@ -84,6 +84,8 @@ class _CreateWalletPasswordScreenState extends State<CreateWalletPasswordScreen>
     if (isDesktop) {
       return DesktopCreatePasswordView(
         labels: labels,
+        passwordHeading: i18n.shared.createWalletPasswordLabel,
+        confirmHeading: i18n.shared.createWalletConfirmPasswordLabel,
         continueText: i18n.shared.continueText,
         noteLaunch: i18n.shared.onboardingPasswordNoteLaunch,
         noteNotCloud: i18n.shared.onboardingPasswordNoteNotCloud,

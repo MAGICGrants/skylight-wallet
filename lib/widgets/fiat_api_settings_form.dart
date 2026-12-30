@@ -80,8 +80,7 @@ class _FiatApiSettingsFormState extends State<FiatApiSettingsForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FiatModesView(
-          modeLabel: i18n.shared.fiatApiSettingsModeLabel,
-          torOnly: i18n.shared.fiatApiSettingsModeTorOnly,
+          torOnly: i18n.shared.torOnlyChoiceTitle,
           torOnlyDesc: i18n.shared.fiatModeTorOnlyDesc,
           clearnet: i18n.shared.clearnetOnlyChoice,
           clearnetDesc: i18n.shared.fiatModeClearnetDesc,

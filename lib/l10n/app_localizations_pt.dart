@@ -65,11 +65,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Você quer criar uma nova carteira ou restaurar uma carteira existente?';
 
   @override
-  String get createWalletRestoreExistingDesc => 'Insira uma frase de recuperação Monero existente';
+  String get createWalletRestoreExistingDesc => 'Insira uma frase de recuperação Monero existente.';
 
   @override
   String get createWalletCreateNewDesc =>
-      'A Skylight Wallet gera uma nova frase de recuperação Polyseed';
+      'A Skylight Wallet gera uma nova frase de recuperação Polyseed.';
 
   @override
   String get generateSeedSubtitleCovered =>
@@ -96,10 +96,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get lwsDetailsRestoreHeightLabel => 'Bloco de Restauração';
 
   @override
-  String get restoreWalletDescription =>
-      'Insira sua frase de recuperação Monero abaixo. Verificaremos os formatos comuns.';
-
-  @override
   String get restoreScanDescription =>
       'A Skylight Wallet pode ignorar o histórico irrelevante para economizar seu tempo. Escolha o primeiro mês em que você usou a carteira ou selecione Não tenho certeza para verificar tudo. Não há problema em escolher um mês muito antigo, mas é ruim escolher um mês muito recente.';
 
@@ -123,10 +119,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get historyFilterAddressAny => 'Qualquer Endereço';
-
-  @override
-  String get historyFilterAddressHint =>
-      'Transações recebidas neste endereço ou enviadas para ele.';
 
   @override
   String get historyFilterAddressInvalid => 'Não é um endereço Monero';
@@ -160,13 +152,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Sincroniza o Monero periodicamente em segundo plano para que geralmente esteja atualizado ao abrir o app. Com um nó Monero, só sincroniza enquanto carrega.';
 
   @override
-  String get settingsThemeLightDesc => 'Claro e limpo';
+  String get settingsThemeLightDesc => 'Claro e limpo.';
 
   @override
   String get settingsLwsViewKeysLabel => 'Chaves de Visualização do LWS';
 
   @override
-  String get settingsSecretKeysLabel => 'Chaves Privadas de Restauração';
+  String get settingsSecretKeysLabel => 'Frase de Recuperação e Chaves';
 
   @override
   String get settingsViewLwsKeysDialogText =>
@@ -183,7 +175,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsViewSecretKeysDialogRevealButton => 'Revelar';
 
   @override
-  String get secretKeysTitle => 'Chaves Privadas de Restauração';
+  String get secretKeysTitle => 'Frase de Recuperação e Chaves';
 
   @override
   String get secretKeysDescription =>
@@ -206,7 +198,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nunca as compartilhe ou insira em qualquer site. Guarde-as offline.';
 
   @override
-  String get addressBookAddDescription => 'Um nome e um endereço Monero para pagá-lo.';
+  String get addressBookAddDescription => 'Um nome e um endereço.';
 
   @override
   String get addressBookEditDescription => 'Atualize o nome ou o endereço deste contato.';

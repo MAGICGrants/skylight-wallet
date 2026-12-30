@@ -3,7 +3,6 @@ import 'package:bip39/bip39.dart' as bip39;
 import 'package:bip39/src/wordlists/english.dart' show WORDLIST;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:skylight_wallet/l10n/app_localizations.dart';
@@ -41,6 +40,10 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
   bool _committing = false; // mobile: restoring the wallet directly (no password step)
 
   bool _validWord(String w) => _wordSet.contains(w);
+
+  /// The app's mark on the desktop setup steps.
+  static Widget _logo() =>
+      SvgPicture.asset('assets/logo_nobg.svg', height: 52, excludeFromSemantics: true);
 
   Future<void> _scanQrCode() async {
     final result = await Navigator.pushNamed(context, '/scan_qr');
@@ -81,7 +84,6 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
     final result = await showScanFromSheet(
       context: context,
       initial: _restoreDate,
-      chosen: _scanChosen,
       labels: ScanFromSheetLabels(
         title: i18n.shared.restoreScanTitle,
         description: i18n.restoreScanDescription,
@@ -98,7 +100,7 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
     setState(() {
       _restoreDate = result.date;
       _scanChosen = true;
-      // "I'm not sure" (null) scans from genesis; a month picks that month.
+      // "I'm not sure" (null) scans everything; a month picks that month.
       _restoreHeight = getHeightByDate(date: result.date ?? _genesis);
       _heightManuallySet = true;
     });
@@ -138,7 +140,7 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
               restoreHeight: restoreHeight,
               startOver: startOver,
             );
-            if (ctx.mounted) scheduleImportWalletData(ctx);
+            if (ctx.mounted) scheduleImportWalletData(ctx, logo: _logo());
             return restoreHeight;
           },
         ),
@@ -180,7 +182,7 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
     if (!mounted) return;
     setState(() => _committing = false);
     // Asks whether to import wallet data (payment details, address book).
-    scheduleImportWalletData(context);
+    scheduleImportWalletData(context, logo: _logo());
     Provider.of<FiatRateModel>(context, listen: false).startService();
     if (appWalletOf(context).isNodeMode) {
       Navigator.pushNamedAndRemoveUntil(context, '/wallet_home', (route) => false);
@@ -204,8 +206,8 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
       scanValue = i18n.shared.restoreWalletNotSet;
       scanStyle = BrandText.body.copyWith(color: BrandColors.inkFaint);
     } else if (_restoreDate != null) {
-      scanValue = DateFormat.yMMM(Localizations.localeOf(context).toString()).format(_restoreDate!);
-      scanStyle = BrandText.amount;
+      scanValue = formatMonth(_restoreDate!, locale: dateLocaleOf(context));
+      scanStyle = BrandText.body;
     } else {
       scanValue = i18n.shared.restoreScanFromStart;
       scanStyle = BrandText.body;
@@ -227,8 +229,7 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
       // carries its own birthday to derive the restore height from.
       canRestore: () => _scanChosen || _seedTypeId == 'polyseed',
       labels: RestoreWalletLabels(
-        title: i18n.shared.restoreWalletTitle,
-        subtitle: i18n.restoreWalletDescription,
+        title: i18n.shared.restorePhraseTitle,
         seedLength: i18n.shared.restoreWalletSeedLength,
         paste: i18n.shared.restoreWalletPaste,
         restoreButton: i18n.shared.restoreWalletRestoreButton,
@@ -268,9 +269,8 @@ class _RestoreWalletScreenState extends State<RestoreWalletScreen> with SecureSc
     return ValueListenableBuilder<bool>(
       valueListenable: _restoreWalletController.canRestore,
       builder: (context, valid, _) => DesktopOnboardingScaffold(
-        logo: SvgPicture.asset('assets/logo_nobg.svg', height: 52, excludeFromSemantics: true),
-        title: i18n.shared.restoreWalletTitle,
-        description: i18n.restoreWalletDescription,
+        logo: _logo(),
+        title: i18n.shared.restorePhraseTitle,
         step: 5,
         totalSteps: desktopOnboardingSteps,
         continueLabel: i18n.shared.restoreWalletRestoreButton,

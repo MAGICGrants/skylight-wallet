@@ -41,7 +41,10 @@ class DesktopShell extends StatefulWidget {
 
 class _DesktopShellState extends State<DesktopShell> {
   void _go(String route) {
-    if (ModalRoute.of(context)?.settings.name == route) return;
+    // With arguments it is another page of the same name: History on one coin or
+    // one address, not all of it.
+    final current = ModalRoute.of(context)?.settings;
+    if (current?.name == route && current?.arguments == null) return;
     Navigator.pushNamed(context, route);
   }
 
@@ -129,7 +132,7 @@ class _DesktopShellState extends State<DesktopShell> {
                   Text(
                     'Skylight Wallet',
                     style: TextStyle(
-                      fontFamily: 'Ubuntu',
+                      fontFamily: BrandFonts.text,
                       fontSize: 16,
                       height: 1,
                       fontWeight: FontWeight.w700,
@@ -186,7 +189,7 @@ class _DesktopShellState extends State<DesktopShell> {
               child: Text(
                 'Skylight Wallet v$appVersion · build $appBuildNumber',
                 style: TextStyle(
-                  fontFamily: 'Ubuntu Mono',
+                  fontFamily: BrandFonts.text,
                   fontSize: 10.5,
                   height: 1.5,
                   color: BrandColors.inkFaint,
@@ -243,7 +246,7 @@ class _DesktopShellState extends State<DesktopShell> {
                 Text(
                   label,
                   style: TextStyle(
-                    fontFamily: 'Ubuntu',
+                    fontFamily: BrandFonts.text,
                     fontSize: 14,
                     height: 1,
                     fontWeight: active ? FontWeight.w500 : FontWeight.w400,

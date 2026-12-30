@@ -1,7 +1,8 @@
-// Desktop Send keeps a contact's name on that contact's own address only. The
-// desktop form keeps Paste beside the contact card, and pressing it used to
-// leave the contact's name over the clipboard's address, through to the confirm
-// sheet, while the tx paid the clipboard's address.
+// Desktop Send keeps a contact's name on that contact's own address only. Paste
+// beside the contact card used to leave the contact's name over the clipboard's
+// address, through to the confirm sheet, while the tx paid the clipboard's
+// address. The card has no Paste beside it any more; the form must drop the name
+// all the same, however another address gets into the field.
 //
 // Runs where the desktop form does: a Linux, macOS or Windows host
 // (`isDesktopLayout`). Nothing leaves the machine: the Monero wallet is
@@ -24,7 +25,13 @@ import 'package:skylight_wallet/l10n/shared_strings.dart';
 import 'package:skylight_wallet/models/fiat_rate_model.dart';
 import 'package:skylight_wallet/screens/send.dart';
 import 'package:skylight_wallet/widgets/ui/ui.dart'
-    show BrandButton, ConfirmSendView, SendAmountCard, WalletUiLocalizations;
+    show
+        BrandButton,
+        ConfirmSendView,
+        SendAmountCard,
+        SendToCard,
+        WalletUiLocalizations,
+        shortAddress;
 
 void main() {
   late Directory tmp;
@@ -74,8 +81,6 @@ void main() {
     SharedPreferencesService.resetForTesting();
     tmp.deleteSync(recursive: true);
   });
-
-  String short(String a) => '${a.substring(0, 10)}…${a.substring(a.length - 12)}';
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 20; i++) {
@@ -173,25 +178,23 @@ void main() {
       );
       if (viaPicker) await pickAlice(tester);
 
-      // Before: the contact card names Alice over her address, with Paste beside it.
+      // Before: the contact card names Alice over her address, with nothing
+      // beside it but the button that clears it.
       expect(find.text('Alice'), findsOneWidget);
-      expect(find.text(short(alice)), findsOneWidget);
-      final paste = find.text(l10n(tester).shared.sendPasteButton);
-      expect(paste, findsOneWidget);
+      expect(find.text(shortAddress(alice)), findsOneWidget);
+      expect(find.text(l10n(tester).shared.sendPasteButton), findsNothing);
 
-      await tester.tap(paste);
+      // What Paste does, with the contact still there.
+      SendToCard card() => tester.widget<SendToCard>(find.byType(SendToCard));
+      card().onPaste();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // After: the contact is gone and the card is the address field again,
-      // holding the clipboard's address.
+      // After: the contact is gone, and the card shows the clipboard's address,
+      // which is what the field holds.
       expect(find.text('Alice'), findsNothing);
-      expect(find.text(short(alice)), findsNothing);
-      final addressField = find
-          .byType(TextField)
-          .evaluate()
-          .map((e) => e.widget as TextField)
-          .where((f) => f.controller?.text == pasted);
-      expect(addressField, hasLength(1));
+      expect(find.text(shortAddress(alice)), findsNothing);
+      expect(card().controller.text, pasted);
+      expect(find.text(shortAddress(pasted)), findsOneWidget);
 
       await sendOneXmr(tester);
 
@@ -205,6 +208,26 @@ void main() {
       await tearDownScreen(tester);
     }, skip: !onDesktop);
   }
+
+  testWidgets('clearing a contact and pasting leaves no name behind', (tester) async {
+    await openSend(
+      tester,
+      args: SendScreenArgs(destinationAddress: alice, contact: aliceContact),
+    );
+    await tester.tap(find.bySemanticsLabel(l10n(tester).shared.a11yClear));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Alice'), findsNothing);
+
+    await tester.tap(find.text(l10n(tester).shared.sendPasteButton));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text(shortAddress(pasted)), findsOneWidget);
+
+    await sendOneXmr(tester);
+    expect(backend.createTransactionRequests.last.destinations, [pasted]);
+    expect(find.text('(Alice)'), findsNothing);
+
+    await tearDownScreen(tester);
+  }, skip: !onDesktop);
 
   testWidgets('a contact with nothing pasted still names its address on the confirm sheet', (
     tester,

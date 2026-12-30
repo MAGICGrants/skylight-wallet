@@ -59,60 +59,60 @@ dependencies:
   wallet_infra:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_infra
   wallet_domain:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_domain
   wallet_monero:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_monero
   # The Monero backend in Rust on monero-oxide, in place of monero_c.
   wallet_monero_oxide:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_monero_oxide
   wallet_openalias:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_openalias
   # FHSE: security keys guarding the wallet password.
   wallet_fhse:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_fhse
   # Metadata backup: payment destinations, tx keys and the address book.
   wallet_backup:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_backup
   wallet_backup_platform:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_backup_platform
   wallet_background:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_background
   wallet_fiat:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_fiat
   wallet_ui:
     git:
       url: https://github.com/MAGICGrants/wallet-core
-      ref: b49e5b505ada8a1faa945c70ac218d7a5ebaba10
+      ref: a0b687e1ef8f62112a139ca61168903cfcd72fad
       path: packages/wallet_ui
 
   bip39:
@@ -176,13 +176,15 @@ flutter:
     - assets/logo_nobg.svg
 
   fonts:
-    - family: Ubuntu
+    # Text: SIL Open Font License (fonts/OFL.txt). Amounts, addresses and keys:
+    # Ubuntu Font Licence (fonts/UFL.txt). wallet_ui's BrandFonts names both.
+    - family: Atkinson Hyperlegible Next
       fonts:
-        - asset: fonts/Ubuntu-Regular.ttf
+        - asset: fonts/AtkinsonHyperlegibleNext-Regular.ttf
           weight: 400
-        - asset: fonts/Ubuntu-Medium.ttf
+        - asset: fonts/AtkinsonHyperlegibleNext-Medium.ttf
           weight: 500
-        - asset: fonts/Ubuntu-Bold.ttf
+        - asset: fonts/AtkinsonHyperlegibleNext-Bold.ttf
           weight: 700
     - family: Ubuntu Mono
       fonts:

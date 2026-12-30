@@ -205,6 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: i18n.shared.settingsDeleteWalletButton,
       body: i18n.shared.settingsDeleteWalletDialogText,
       confirmLabel: i18n.shared.settingsDeleteWalletDialogDeleteButton,
+      acknowledgeLabel: i18n.shared.settingsDeleteWalletHavePhrase,
       cancelLabel: i18n.shared.cancel,
       onConfirm: _deleteWallet,
     );
@@ -268,7 +269,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: i18n.settingsViewLwsKeysDialogText,
       confirmLabel: i18n.settingsViewLwsKeysDialogRevealButton,
       cancelLabel: i18n.shared.cancel,
-      confirmColor: BrandColors.warning,
+      // Nothing is deleted: the button is an ordinary one.
+      confirmColor: BrandColors.primary,
     );
     if (ok != true || !mounted) return;
     if (isDesktop) {
@@ -295,6 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: i18n.settingsViewSecretKeysDialogText,
       confirmLabel: i18n.settingsViewSecretKeysDialogRevealButton,
       cancelLabel: i18n.shared.cancel,
+      confirmColor: BrandColors.primary,
     );
     if (ok != true || !mounted) return;
     if (isDesktop) {
@@ -489,6 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final groups = <Widget>[
       SettingsGroup(
         label: i18n.shared.settingsSectionGeneral,
+        icon: HeadingIcons.general,
         tiles: [
           SettingsNavTile(
             title: i18n.shared.settingsThemeLabel,
@@ -500,16 +504,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: languageNames[language.language]?.$1 ?? language.language.toUpperCase(),
             onTap: () => showLanguageSheet(context),
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.settingsConnectionSettingsLabel,
-            subtitle: connectionSubtitle,
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: connectionSubtitle,
             onTap: _showConnectionSettings,
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.settingsFiatApiSettingsLabel,
-            subtitle: fiatSubtitle,
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: fiatSubtitle,
             onTap: _showFiatApiSettings,
           ),
           // Needs a price to work from, so it is only offered with prices on.
@@ -522,12 +524,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SettingsNavTile(
             title: i18n.shared.numberSeparatorsLabel,
             value: numberSeparatorsValue(NumberSeparators.current),
+            valueMono: true,
             onTap: _showNumberSeparators,
           ),
         ],
       ),
       SettingsGroup(
         label: i18n.shared.settingsSectionSecurityPrivacy,
+        icon: HeadingIcons.lock,
         tiles: [
           // Always on: how long the app may be away before it asks again.
           const AppLockTile(),
@@ -538,30 +542,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: _securityKeysValue(FhseLocalizations.of(context)),
               onTap: _openAdvancedSecurity,
             ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.settingsTorSettingsLabel,
-            subtitle: _torModeLabel(i18n),
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: _torModeLabel(i18n),
             onTap: _showTorSettings,
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.settingsOpenAliasSettingsLabel,
-            subtitle: _openAliasModeLabel(i18n),
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
+            value: _openAliasModeLabel(i18n),
             onTap: _showOpenAliasSettings,
           ),
-          SettingsLinkTile(
+          SettingsNavTile(
             title: i18n.shared.securityChecklistLabel,
-            subtitle: _checklistShown
+            value: _checklistShown
                 ? i18n.shared.securityChecklistShown
                 : i18n.shared.securityChecklistHidden,
-            linkLabel: i18n.shared.settingsLwsViewKeysButton,
             onTap: _showSecurityChecklist,
           ),
         ],
       ),
       SettingsGroup(
         label: i18n.shared.settingsSectionData,
+        icon: HeadingIcons.data,
         tiles: [
           SettingsNavTile(
             title: BackupLocalizations.of(context).backupTitle,
@@ -579,22 +581,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Only meaningful with logs to export, so hide it when
           // logging is off rather than disabling it.
           if (Platform.isIOS && _loggingEnabled)
-            SettingsLinkTile(
+            SettingsActionTile(
               title: i18n.shared.settingsExportLogsLabel,
               linkLabel: i18n.shared.settingsExportLogsButton,
               onTap: _exportLogs,
             ),
           // Each only while there is something to delete.
           if (hasContacts)
-            SettingsLinkTile(
+            SettingsActionTile(
               title: i18n.shared.settingsDeleteAddressBookButton,
-              titleColor: BrandColors.error,
+              destructive: true,
               onTap: _showDeleteAddressBookDialog,
             ),
           if (hasLabels)
-            SettingsLinkTile(
+            SettingsActionTile(
               title: i18n.shared.settingsDeleteAddressLabelsButton,
-              titleColor: BrandColors.error,
+              destructive: true,
               onTap: _showDeleteAddressLabelsDialog,
             ),
         ],
@@ -602,6 +604,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (showNotifyToggle)
         SettingsGroup(
           label: i18n.shared.settingsSectionBehaviour,
+          icon: HeadingIcons.behavior,
           tiles: [
             SettingsNavTile(
               title: i18n.shared.settingsSyncFrequencyLabel,
@@ -619,26 +622,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       SettingsGroup(
         label: i18n.shared.settingsSectionWallet,
+        icon: HeadingIcons.wallet,
         tiles: [
-          SettingsLinkTile(
-            title: i18n.settingsLwsViewKeysLabel,
-            titleColor: BrandColors.warning,
-            onTap: _showViewLwsKeysDialog,
-          ),
-          SettingsLinkTile(
-            title: i18n.settingsSecretKeysLabel,
-            titleColor: BrandColors.error,
-            onTap: _showViewSecretKeysDialog,
-          ),
-          SettingsLinkTile(
+          SettingsNavTile(title: i18n.settingsLwsViewKeysLabel, onTap: _showViewLwsKeysDialog),
+          SettingsNavTile(title: i18n.settingsSecretKeysLabel, onTap: _showViewSecretKeysDialog),
+          SettingsActionTile(
             title: i18n.shared.settingsDeleteWalletButton,
-            titleColor: BrandColors.error,
+            destructive: true,
             onTap: _showDeleteWalletDialog,
           ),
         ],
       ),
       SettingsGroup(
         label: i18n.shared.settingsSectionAbout,
+        icon: HeadingIcons.about,
         tiles: [
           SettingsNavTile(
             title: i18n.welcomeTermsLink,
@@ -734,7 +731,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text(
                   i18n.shared.settingsTitle,
                   style: TextStyle(
-                    fontFamily: 'Ubuntu',
+                    fontFamily: BrandFonts.text,
                     fontSize: 21,
                     height: 1.25,
                     fontWeight: FontWeight.w700,

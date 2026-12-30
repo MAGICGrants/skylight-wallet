@@ -51,6 +51,7 @@ class _CreateWalletScreenState extends State<CreateWalletScreen> {
       createNewDesc: i18n.createWalletCreateNewDesc,
       restore: i18n.shared.restoreExistingWalletChoice,
       restoreDesc: i18n.createWalletRestoreExistingDesc,
+      continueText: i18n.shared.continueText,
     );
     void createNew() => Navigator.pushNamed(context, '/generate_seed');
 

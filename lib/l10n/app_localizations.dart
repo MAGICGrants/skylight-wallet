@@ -192,13 +192,13 @@ abstract class AppLocalizations {
   /// No description provided for @createWalletRestoreExistingDesc.
   ///
   /// In en, this message translates to:
-  /// **'Enter an existing Monero recovery phrase'**
+  /// **'Enter an existing Monero recovery phrase.'**
   String get createWalletRestoreExistingDesc;
 
   /// No description provided for @createWalletCreateNewDesc.
   ///
   /// In en, this message translates to:
-  /// **'Skylight Wallet generates a new Polyseed recovery phrase'**
+  /// **'Skylight Wallet generates a new Polyseed recovery phrase.'**
   String get createWalletCreateNewDesc;
 
   /// No description provided for @generateSeedSubtitleCovered.
@@ -242,12 +242,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore Height'**
   String get lwsDetailsRestoreHeightLabel;
-
-  /// No description provided for @restoreWalletDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Input your Monero recovery phrase below. We will check common formats.'**
-  String get restoreWalletDescription;
 
   /// No description provided for @restoreScanDescription.
   ///
@@ -296,12 +290,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Any Address'**
   String get historyFilterAddressAny;
-
-  /// No description provided for @historyFilterAddressHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Transactions received at this address, or sent to it.'**
-  String get historyFilterAddressHint;
 
   /// No description provided for @historyFilterAddressInvalid.
   ///
@@ -360,7 +348,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsThemeLightDesc.
   ///
   /// In en, this message translates to:
-  /// **'Light and clean'**
+  /// **'Light and clean.'**
   String get settingsThemeLightDesc;
 
   /// No description provided for @settingsLwsViewKeysLabel.
@@ -372,7 +360,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSecretKeysLabel.
   ///
   /// In en, this message translates to:
-  /// **'Secret Restore Keys'**
+  /// **'Recovery Phrase and Keys'**
   String get settingsSecretKeysLabel;
 
   /// No description provided for @settingsViewLwsKeysDialogText.
@@ -402,7 +390,7 @@ abstract class AppLocalizations {
   /// No description provided for @secretKeysTitle.
   ///
   /// In en, this message translates to:
-  /// **'Secret Restore Keys'**
+  /// **'Recovery Phrase and Keys'**
   String get secretKeysTitle;
 
   /// No description provided for @secretKeysDescription.
@@ -444,7 +432,7 @@ abstract class AppLocalizations {
   /// No description provided for @addressBookAddDescription.
   ///
   /// In en, this message translates to:
-  /// **'A name and a Monero address to pay them on.'**
+  /// **'A name and an address.'**
   String get addressBookAddDescription;
 
   /// No description provided for @addressBookEditDescription.

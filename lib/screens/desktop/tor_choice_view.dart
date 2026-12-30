@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:skylight_wallet/screens/desktop/onboarding_steps.dart';
-import 'package:skylight_wallet/widgets/tor_settings_form.dart'
-    show TorPortField, TorTestChip, TorTestStatus;
+import 'package:skylight_wallet/widgets/tor_settings_form.dart' show TorPortField, TorTestStatus;
 import 'package:skylight_wallet/widgets/ui/ui.dart';
 
 /// Desktop Step 1 of 5 — Tor connection choice (Built-in / External / No Tor).
@@ -120,7 +119,7 @@ class _DesktopTorChoiceViewState extends State<DesktopTorChoiceView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Same labeled port field + compact test chip / inline status as the
+        // Same labeled port field + test button / inline status as the
         // settings Tor sheet (shared widgets from tor_settings_form).
         TorPortField(
           controller: _portController,
@@ -142,7 +141,12 @@ class _DesktopTorChoiceViewState extends State<DesktopTorChoiceView> {
               ),
             ),
             const SizedBox(width: 12),
-            TorTestChip(label: l.testButton, onTap: _testing ? null : _runTest),
+            BrandButton.secondary(
+              label: l.testButton,
+              dense: true,
+              expand: false,
+              onPressed: _testing ? null : _runTest,
+            ),
           ],
         ),
       ],

@@ -286,7 +286,7 @@ class _ConnectionRow extends StatelessWidget {
               trailing,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: 'Ubuntu Mono',
+                fontFamily: BrandFonts.text,
                 fontSize: 13,
                 height: 1,
                 color: disconnected ? BrandColors.error : BrandColors.inkMuted,
@@ -343,7 +343,7 @@ class _SyncStatusPill extends StatelessWidget {
             Text(
               text,
               style: TextStyle(
-                fontFamily: 'Ubuntu',
+                fontFamily: BrandFonts.text,
                 fontSize: 12.5,
                 height: 1,
                 color: BrandColors.inkMuted,

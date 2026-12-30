@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#263F5F</color>
+    <!-- The app's page colour (`paper` in lib/theme/palette.dart): behind the splash screen, and
+         behind Flutter until its first frame. The dark one is in values-night. -->
+    <color name="page_background">#F2F6FA</color>
 </resources>

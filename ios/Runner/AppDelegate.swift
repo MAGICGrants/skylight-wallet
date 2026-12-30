@@ -19,6 +19,9 @@ import workmanager_apple
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Before anything is drawn: the windows take the app's Light or Dark setting.
+    ThemeSetting.shared.install()
+
     // The launch screen over the app whenever it is not active: the app
     // switcher, and the Face ID prompt on the way back (wallet_fhse's
     // apple/PrivacyCover.swift).
@@ -328,5 +331,59 @@ final class PaymentLinks: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate
       pending = link
     }
     return true
+  }
+}
+
+/// The app's own Light or Dark setting, given to every window, so that what
+/// UIKit draws follows it too: the launch screen until Flutter's first frame,
+/// and the same screen over the app switcher (PrivacyCover). On System, the
+/// windows follow the system by themselves.
+///
+/// iOS draws the launch screen once before any of the app runs, always by the
+/// system's mode. Nothing here reaches that one.
+final class ThemeSetting {
+  static let shared = ThemeSetting()
+
+  private var observers: [NSObjectProtocol] = []
+
+  private init() {}
+
+  /// Call once, at launch.
+  func install() {
+    guard observers.isEmpty else { return }
+    let center = NotificationCenter.default
+    observers = [
+      center.addObserver(
+        forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: .main
+      ) { [weak self] note in
+        guard let self, let window = note.object as? UIWindow else { return }
+        window.overrideUserInterfaceStyle = self.style
+      },
+      // The user picked another one. Flutter reads the system's mode from the
+      // window, so an override left behind would pass for it.
+      center.addObserver(
+        forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.apply()
+      },
+    ]
+  }
+
+  /// As shared_preferences keeps wallet_infra's `SettingsKeys.theme`.
+  private var style: UIUserInterfaceStyle {
+    switch UserDefaults.standard.string(forKey: "flutter.theme") {
+    case "light": return .light
+    case "dark": return .dark
+    default: return .unspecified
+    }
+  }
+
+  private func apply() {
+    let style = style
+    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+      for window in scene.windows where window.overrideUserInterfaceStyle != style {
+        window.overrideUserInterfaceStyle = style
+      }
+    }
   }
 }

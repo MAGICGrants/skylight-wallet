@@ -5,12 +5,11 @@
         <!-- Show a splash screen on the activity. Automatically removed when
              the Flutter engine draws its first frame -->
         <item name="android:windowBackground">@drawable/launch_background</item>
-        <!-- Android 12+ draws the splash itself: the adaptive launcher icon on this
-             colour. Same value as the icon's own background layer, so the icon's
-             squircle blends into the plane and the mark sits on brand colour, which
-             is what the iOS launch image already shows. Set in values-night too, so
-             both system appearances match iOS rather than falling back to black. -->
-        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <!-- Android 12+ draws the splash itself: the logo on this colour, light or
+             dark like the app, as on iOS. Not the launcher icon, which Android puts
+             on a circle of its own background. -->
+        <item name="android:windowSplashScreenBackground">@color/page_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
     </style>
     <!-- Theme applied to the Android Window as soon as the process has started.
          This theme determines the color of the Android Window while your
@@ -19,6 +18,6 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <item name="android:windowBackground">@color/page_background</item>
     </style>
 </resources>

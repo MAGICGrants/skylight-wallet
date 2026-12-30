@@ -1,9 +1,11 @@
 package org.magicgrants.skylight
 
+import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -45,6 +47,17 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingPaymentLink: String? = null
     private var dartTakesPaymentLinks = false
 
+    // The app's own Light or Dark setting: wallet_infra's SettingsKeys.theme, as
+    // shared_preferences keeps it.
+    private val themeKey = "flutter.theme"
+    private val settings by lazy {
+        getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+    }
+    private val settingsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == themeKey) applyTheme()
+        }
+
     override fun getInitialRoute(): String? = null
 
     override fun shouldHandleDeeplinking(): Boolean = false
@@ -54,11 +67,32 @@ class MainActivity : FlutterFragmentActivity() {
         // intent it was opened with; that link was taken already.
         if (savedInstanceState == null) pendingPaymentLink = paymentLink(intent)
         super.onCreate(savedInstanceState)
+        applyTheme()
+        settings.registerOnSharedPreferenceChangeListener(settingsListener)
         // Recents shows no picture of the wallet (Android 13 and later). Not
         // FLAG_SECURE, which would also stop the user's own screenshots; the
         // screens that show a secret add that themselves (SecureScreenMixin).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
+    }
+
+    override fun onDestroy() {
+        settings.unregisterOnSharedPreferenceChangeListener(settingsListener)
+        super.onDestroy()
+    }
+
+    // Tells Android the app's setting. It draws the splash screen before any of
+    // the app runs, and remembers this for the next launch. On System the app
+    // follows the system. Before Android 12 the splash always does.
+    private fun applyTheme() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val mode =
+            when (settings.getString(themeKey, null)) {
+                "light" -> UiModeManager.MODE_NIGHT_NO
+                "dark" -> UiModeManager.MODE_NIGHT_YES
+                else -> UiModeManager.MODE_NIGHT_AUTO
+            }
+        getSystemService(UiModeManager::class.java).setApplicationNightMode(mode)
     }
 
     override fun onNewIntent(intent: Intent) {
